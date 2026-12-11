@@ -35,6 +35,7 @@ not a dozen agents.
 | **seo** *(optional)* | Owns findability — on-page (titles, meta, headers, schema), technical (sitemap, robots, canonical, HTTPS), performance (Core Web Vitals), and content/authority against 25 fundamentals | No |
 | **coder** | Execute the plan → working code | Yes |
 | **tester** | Write tests, get the suite green | Tests only |
+| **verifier** *(frontend only)* | Confirms the thing the task asked for was actually built — walks the Acceptance criteria from the backlog item (or planner's derived checklist) in a real browser via MCP: behavioral checks (click/type/assert), measurable checks (centered? right size? right columns? read DOM geometry + computed styles), visual-judgment checks (screenshot → designer/web-polish review). Returns per-item pass/fail. Fires inside `/raptors:ship` when the diff touches frontend paths. | No |
 | **reviewer** | Judge the diff → APPROVE / REQUEST_CHANGES | No |
 | **debugger** | Reproduce + root-cause a bug before any fix | No |
 | **hardener** | After a fix, proposes a durable guard (lint rule or regression test) so that class of bug can't silently return — runs at the end of `/raptors:fix` | No |
@@ -71,10 +72,10 @@ and autocomplete shows the whole pack.
 | **/raptors:polish-review** `[target]` | web-polish | Production-readiness audit — walks the 25 table-stakes feature checklist, scores by section, ranks gaps by user impact |
 | **/raptors:seo-review** `[target]` | seo (review mode) | Findability audit against 25 SEO fundamentals — on-page, technical, performance, content/authority — with black-hat pattern detection |
 | **/raptors:kickoff** `<idea>` | strategist → architect → coder → tester → scribe | A scaffolded, runnable project + first CLAUDE.md + backlog (from scratch) |
-| **/raptors:setup** `[mcp]` | — (config helper) | Tuned settings.json, optional .mcp.json, ensures CLAUDE.md — run once per repo |
+| **/raptors:setup** `[mcp]` | — (config helper) | Tuned settings.json, asks whether to wire up Playwright MCP so the verifier can browser-check frontend tasks, optional .mcp.json for other external tools, ensures CLAUDE.md — run once per repo |
 | **/raptors:status** | — (read-only) | What's shipped / in flight / next, from the backlog |
-| **/raptors:ship** `<task>` `[--verify\|--test]` | (architect) → planner → (designer) → coder → tester (bug-found loop invokes debugger if cause is outside-diff / unclear / second iteration) → (security) → reviewer → (hardener, only if debugger fired) → scribe | Working, verified, reviewed change + captured knowledge. Mid-ship bugs get root-caused and, if a durable guard fits, a lint rule lands in the same PR. |
-| **/raptors:build** | loop → `/raptors:ship` per queue item (features + bugs + debt in `.claude/docs/backlogs/`, `priority: high` bugs interrupt the feature flow) → bugs/debt discovered mid-ship get filed back to the queue | Autopilot: works the whole backlog — ships features, fixes bugs, pays down debt — in priority order. The hardener fires inside ship so the loop stops re-introducing the same class of bug. Pauses only on real blockers. |
+| **/raptors:ship** `<task>` `[--verify\|--test]` `[--no-browser]` | (architect) → planner → (designer) → coder → tester (bug-found loop invokes debugger if cause is outside-diff / unclear / second iteration) → **(verifier, only if frontend paths touched)** → (security) → reviewer → (hardener, only if debugger fired) → scribe | Working, verified, reviewed change + captured knowledge. Frontend tasks additionally get **browser verification**: the verifier walks the ticket's Acceptance criteria (checked for real in a Chromium window — centered things measured, clicks exercised, states screenshotted) and hands the coder a precise list of what's missing. Mid-ship bugs get root-caused and, if a durable guard fits, a lint rule lands in the same PR. |
+| **/raptors:build** | loop → `/raptors:ship` per queue item (features + bugs + debt in `.claude/docs/backlogs/`, `priority: high` bugs interrupt the feature flow) → bugs/debt discovered mid-ship get filed back to the queue | Autopilot: works the whole backlog — ships features, fixes bugs, pays down debt — in priority order. The hardener fires inside ship so the loop stops re-introducing the same class of bug. The verifier fires inside ship on frontend items so the loop actually confirms the UI matches the ticket's Acceptance criteria (no silent "it compiled, ship it"). Pauses only on real blockers. |
 | **/raptors:fix** `<bug>` `[--verify\|--test]` | debugger → planner → coder → tester → (security) → reviewer → (hardener) → scribe | Root-caused, verified fix + durable guard (lint rule or test recommendation) + lesson recorded |
 | **/raptors:triage** `<idea>` | strategist → planner | A ready-to-ship scoped task (no code) |
 | **/raptors:backlog** `<idea/list/epic>` `[--feature\|--bug\|--debt]` `[--priority ...]` | strategist → scribe | One or many tickets filed under `.claude/docs/backlogs/` as `NNNN-<type>-<slug>.md`. Features by default; `--bug`/`--debt` for other types (all share one queue). No code, no plan. |
@@ -106,6 +107,44 @@ and autocomplete shows the whole pack.
 > raw queries). Routine changes skip it and pay no extra tokens. For a full, deliberate
 > sweep, run `/raptors:audit` on a cadence (before releases, after dependency bumps).
 
+> **Browser verification is intent-driven and conditional.** The `verifier` stage inside
+> `/raptors:ship` (and therefore inside `/raptors:build`) only fires when the diff touches
+> frontend paths. It reads the ticket's `## Acceptance criteria` checklist and walks each
+> item in a real browser: measurable items (centered? right size? right column count?) get
+> read off the DOM; behavioral items get clicked and asserted; visual-judgment items get
+> screenshotted and handed to the designer or web-polish for a verdict. It hands the coder
+> a precise list of which criteria are met and which aren't — no more "it compiled, ship it"
+> when the modal is off-center.
+>
+> **Wiring it up is a one-time per-project step** — `/raptors:setup` detects whether the
+> stack is frontend-ish and asks whether to install **Playwright MCP** (`claude mcp add
+> playwright npx @playwright/mcp@latest` + a one-time ~150MB Chromium download the first
+> time you use it). On backend-only projects the prompt is skipped entirely. If no browser
+> MCP is wired up (declined, or installed later), the verifier stage reports `blocked` and
+> the ship continues without browser checks — graceful degradation, not failure. Add
+> `--no-browser` to any single ship to skip verification on frontend tasks (emergency
+> hotfixes).
+
+### Acceptance criteria: the contract every ticket must have
+
+Every backlog ticket under `.claude/docs/backlogs/` includes a `## Acceptance criteria`
+section — a concrete, checkable checklist (mix of **behavioral**, **measurable**, and
+**visual-judgment** items). This is the contract that flows through the whole pipeline:
+
+- **`/raptors:kickoff`** / **`/raptors:backlog`** / **`/raptors:debt`** — the strategist or
+  researcher writes the criteria when the ticket is filed. Vague tickets ("add settings
+  page") get sent back for more structure.
+- **`/raptors:ship`** — the planner carries them into the plan, the coder builds against
+  them, the verifier walks them on frontend tasks (and the reviewer eyes them on all tasks).
+- **Status flips mechanically.** When the ship finishes, the scribe checks each box based
+  on the verifier's output (or the ship summary for backend work): all boxes checked →
+  `status: done`. Some boxes checked → `status: partial`, and the unchecked ones stay
+  open — `/raptors:status` surfaces them so you can see exactly what's left, and
+  `/raptors:build` picks the ticket back up on the next pass.
+
+This is the piece that lets you stop eyeballing. The "did we build the right thing"
+question is answered by a checklist you (or the strategist) already wrote.
+
 ### Workflows: starting a new product vs. continuing an existing one
 
 Two entry points, same destination — a warm `CLAUDE.md`, a populated backlog, and a loop you can hand off to.
@@ -114,7 +153,8 @@ Two entry points, same destination — a warm `CLAUDE.md`, a populated backlog, 
 
 ```
 raptors install            # drop the pack into the repo (once)
-/raptors:setup             # tune settings.json / optional .mcp.json / ensure CLAUDE.md exists
+/raptors:setup             # tune settings.json, asks about Playwright MCP (for the browser
+                           #   verifier — recommended on frontend stacks), ensure CLAUDE.md
 /raptors:kickoff "<idea>"  # strategist → architect → coder → tester → scribe
                            #   seeds the stack, scaffolds a runnable skeleton,
                            #   writes the first CLAUDE.md, and files the ordered
@@ -132,7 +172,7 @@ That's it for the greenfield path. `/raptors:build` pauses only when a decision 
 
 ```
 raptors install            # drop the pack into the repo (once)
-/raptors:setup             # same as above — permissions + CLAUDE.md
+/raptors:setup             # same as above — permissions, optional Playwright MCP, CLAUDE.md
 /raptors:onboard           # researcher(s) → scribe
                            #   maps architecture, run/build/test commands, risky
                            #   areas, and writes a lean CLAUDE.md (or drift-checks
@@ -285,7 +325,7 @@ The pack is tuned for cost as well as quality — important when one `/raptors:s
 | Tier | Agents | Why |
 |---|---|---|
 | **Opus** | architect, planner, debugger, reviewer, security-reviewer, critic, reframer, chairman, evaluator | Judgment calls where a weaker model costs you in bad plans / missed bugs / mushy decisions |
-| **Sonnet** | coder, tester, strategist, designer, stylist, copywriter, web-polish, seo, optimist, outsider, operator, integrator, support-liaison | Capable execution at a fraction of Opus cost |
+| **Sonnet** | coder, tester, verifier, strategist, designer, stylist, copywriter, web-polish, seo, optimist, outsider, operator, integrator, support-liaison | Capable execution at a fraction of Opus cost |
 | **Haiku** | researcher, scribe, release-writer | Read/search/write-docs — mechanical work, no deep reasoning needed |
 
 This keeps the expensive reasoning on Opus while the grunt work runs cheap. Adjust any agent's `model:` frontmatter to taste.
@@ -311,7 +351,7 @@ raptors/
 ├── bootstrap.sh                 one-time per-machine setup (PATH + bootstrap command)
 ├── install.sh                   thin wrapper around bin/raptors
 ├── bin/raptors                  the CLI you run from any terminal
-├── agents/                      the 25 raptors (flat, role-named)
+├── agents/                      the raptors (flat, role-named)
 ├── commands/
 │   ├── raptors/                 the pipelines → /raptors:<name>
 │   └── raptors-install.md       flat bootstrap → /raptors-install

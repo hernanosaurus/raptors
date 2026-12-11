@@ -31,12 +31,17 @@ For each item in the queue, in order:
 Before picking up the next item, scan the queue once for a **new** `priority: high` bug filed by a previous iteration (likely discovered during the last ship). If one exists and it's not already the next item, promote it: do that bug next, then return to where you were. This is the "high-priority bug interrupts feature flow" rule — it only kicks in for `high`, so medium/low bugs ride out the queue in normal order.
 
 ### Step 2 — Ship it
-Invoke **`/raptors:ship`** with the backlog item's title + file path as the task description. Pass the full file content so the shipper has `type`, `priority`, goal, notes, and any debugging context. `/raptors:ship` itself handles planner → coder → tester → (debugger, if bug-found) → (security) → reviewer → (hardener, if the debugger fired) → scribe, so the hardener learning loop happens naturally inside ship. You do NOT re-invoke the hardener out here — ship already did it when it mattered.
+Invoke **`/raptors:ship`** with the backlog item's title + file path as the task description. Pass the full file content so the shipper has `type`, `priority`, goal, **acceptance criteria**, notes, and any debugging context. `/raptors:ship` itself handles planner → coder → tester → (verifier, if frontend) → (debugger, if bug-found) → (security) → reviewer → (hardener, if the debugger fired) → scribe, so the hardener learning loop AND the browser verification happen naturally inside ship. You do NOT re-invoke them out here — ship already did them when it mattered.
+
+**Acceptance criteria drive the status flip.** The scribe inside ship checks each criterion box based on the verifier's output (frontend items) or the ship summary (backend items). All boxes checked → `done`. Some boxes checked → `partial`, and the unchecked ones stay open — the next pass of the loop will pick the ticket back up and ship the rest.
 
 ### Step 3 — Evaluate the result
 
-**A) SHIPPED** — task completed cleanly.
-- Move on. (The scribe inside ship already flipped the backlog status and recorded anything worth capturing.)
+**A) SHIPPED** — task completed cleanly, all acceptance criteria met.
+- Move on. (The scribe inside ship already flipped the backlog status to `done` and recorded anything worth capturing.)
+
+**A2) SHIPPED-PARTIAL** — build and verification ran, but one or more acceptance criteria couldn't be met (verifier hit `spec-not-met` beyond the retry cap, or a criterion is blocked by missing info).
+- The scribe inside ship flipped the ticket to `partial` with the unchecked boxes still open. Treat this like `SHIPPED` — move on. The next pass of the loop will pick the ticket back up if it's still the highest-priority `partial`/`pending` item. If the partial outcome needs a product decision (not just more code work), surface it per outcome F.
 
 **B) Pre-existing bug surfaced during ship** — ship's output notes the debugger fired on an `outside-diff` cause and the fix landed in the same PR.
 - Nothing extra to do here — ship already fixed it in-flight and the hardener may have proposed a guard. Move on.

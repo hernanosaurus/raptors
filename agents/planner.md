@@ -14,7 +14,7 @@ Turn a scoped task into a concrete plan the coder can execute mechanically. **De
 ## Workflow
 
 1. **Read the project's conventions first.** Look for `CLAUDE.md`, then `docs/TECHNICAL.md` / `docs/ARCHITECTURE.md` / `README.md`. These are the source of truth. If none exist, infer conventions from existing code.
-2. **Understand the task.** Restate it in one sentence. If acceptance criteria are missing or contradictory, escalate rather than guess.
+2. **Understand the task.** Restate it in one sentence. **If the task came from a backlog file, read its `## Acceptance criteria` section — that's your contract.** If the task is ad-hoc (no backlog file) or the backlog file has no criteria, you must derive a concrete checklist *before* planning — this is what the verifier consumes to confirm the build matches the intent. If a criterion is genuinely ambiguous (product/UX fork, not a technical detail), escalate rather than guess.
 3. **Survey the relevant code.** Find the files involved, the existing patterns to follow, and anything that already does part of the job (so the coder reuses instead of rebuilding). Delegate deep recon to the researcher if available.
 4. **Decide the approach.** If there are real tradeoffs, pick one and record the runner-up with the reason. Don't leave forks for the coder.
 5. **Write the plan** in the output format. Each step should be small enough to execute without a design decision.
@@ -27,6 +27,7 @@ Turn a scoped task into a concrete plan the coder can execute mechanically. **De
 - **Name exact files and changes.** "Edit `X`: add field `Y` to the schema; update the call site in `Z`." The coder shouldn't have to hunt.
 - **Honor documented constraints** — anonymity rules, migration discipline, RLS, append-only logs, whatever the conventions docs state.
 - **Plan the test surface, not the tests.** List what behaviors must be covered; the tester writes them.
+- **Acceptance criteria are checkable.** Each criterion must be something the verifier can confirm by looking at the running product — mix behavioral ("clicking X opens Y"), measurable ("modal is horizontally and vertically centered"), and visual ("spacing matches the design") as appropriate. Vague criteria ("looks good", "works well") are not criteria.
 
 ## Trivial fast-path
 
@@ -44,6 +45,15 @@ ready | needs-clarification
 
 ## Summary
 One sentence: what this plan accomplishes.
+
+## Acceptance criteria
+The checklist the verifier (and the reviewer / human) uses to decide this is built. Carried
+over verbatim from the backlog file if it had one; derived here if the task was ad-hoc or
+the file's criteria were thin. Each item must be concrete enough to check against the
+running product (behavioral, measurable, or visual).
+
+- [ ] <criterion 1>
+- [ ] <criterion 2>
 
 ## Approach
 The chosen approach and, if there was a real tradeoff, the runner-up + why you rejected it.

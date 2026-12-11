@@ -55,6 +55,7 @@ You run in one of two modes depending on how you were invoked:
    | `/raptors:debt` identified/paid down debt | `.claude/docs/backlogs/NNNN-debt-<slug>.md` |
    | `/raptors:backlog` or `/raptors:kickoff` filed a feature ticket | `.claude/docs/backlogs/NNNN-feature-<slug>.md` |
    | `/raptors:build` or `/raptors:ship` discovered a bug and filed it | `.claude/docs/backlogs/NNNN-bug-<slug>.md` |
+   | `/raptors:ship` ran the verifier (frontend task) | screenshots land in `.claude/docs/findings/verify-<task-slug>-<timestamp>/` — no new markdown; verifier manages the folder |
    | `/raptors:handoff` produced a customer-facing doc | `.claude/docs/handoffs/NNNN_<slug>.md` |
    | `/raptors:ship` closed / touched a backlog item | update that item's file (status → done, add date) |
    | a real architectural call was made | `.claude/docs/decisions/NNNN_<slug>.md` |
@@ -70,7 +71,16 @@ You run in one of two modes depending on how you were invoked:
    - `backlogs/NNNN-<type>-<slug>.md` — dash separator with `<type>` set to `feature`, `bug`, or `debt` so you can see the kind of work at a glance without opening the file.
    - `findings/`, `handoffs/`, `decisions/` — `NNNN_<slug>.md` (underscore separator).
 
-5. **Update lifecycle status** on any existing `backlogs/`, `findings/`, or `handoffs/` file the run touched. When flipping to `done`, add a `completed: YYYY-MM-DD` line to frontmatter.
+5. **Update lifecycle status** on any existing `backlogs/`, `findings/`, or `handoffs/` file the run touched.
+
+   **Backlog status flips are mechanical when the file has `## Acceptance criteria`:**
+   - All boxes checked (`- [x]`) → `status: done` + `completed: YYYY-MM-DD`.
+   - Some checked, some unchecked → `status: partial`. Leave the unchecked boxes as-is; they're the open work and `/raptors:status` surfaces them.
+   - None checked yet → stay at `status: pending` (or `in_progress` if work started).
+
+   Check the boxes yourself based on the verifier's checklist output (if the run included the verifier) or the ship summary (if it didn't). Do not mark a criterion done without evidence.
+
+   For findings/ and handoffs/ files, flipping to `done` is still a judgment call — use the ship/run summary.
 
 6. **Stop there.** Do not touch `CLAUDE.md` or `README.md` in this mode.
 
@@ -133,7 +143,7 @@ priority: high | medium | low
 title: one-line ticket
 phase: MVP | post-MVP | phase-2 | ...        # features mainly; optional for bugs/debt
 depends_on: [NNNN, NNNN]                      # other backlog IDs, if any
-found_by: tester | reviewer | security-reviewer | debugger | researcher   # bug/debt only
+found_by: tester | reviewer | security-reviewer | debugger | researcher | verifier   # bug/debt only
 severity: low | medium | high                                              # bug/debt only (reviewer/researcher's take)
 date: YYYY-MM-DD
 completed: YYYY-MM-DD                         # only when status == done
@@ -144,6 +154,12 @@ What "done" looks like — the outcome, not the implementation.
 - Feature: the behavior being added.
 - Bug: expected vs actual, with steps to reproduce.
 - Debt: what gets cleaner, approach (not code).
+
+## Acceptance criteria
+Concrete, checkable items the **verifier** (or a human) uses to decide this ticket is built. Mix behavioral, measurable, and visual-judgment criteria as needed. Required on every ticket — a vague ticket is why backlogs rot. Status flips mechanically (see "Update lifecycle status" above).
+
+- [ ] <criterion 1>
+- [ ] <criterion 2>
 
 ## Notes
 Constraints, references, anything the shipper needs.

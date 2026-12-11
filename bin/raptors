@@ -53,7 +53,7 @@ reg_remove() { # $1=project dir → forget it
 }
 
 AGENTS=("strategist" "researcher" "architect" "planner" "designer" "stylist" "copywriter" "web-polish" "seo" "coder" \
-        "tester" "reviewer" "debugger" "hardener" "security-reviewer" "scribe" "release-writer" \
+        "tester" "verifier" "reviewer" "debugger" "hardener" "security-reviewer" "scribe" "release-writer" \
         "critic" "reframer" "optimist" "outsider" "operator" "chairman" \
         "integrator" "evaluator" "support-liaison")
 # Pack commands live in commands/raptors/ → invoked as /raptors:ship etc.

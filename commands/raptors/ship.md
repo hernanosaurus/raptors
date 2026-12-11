@@ -1,6 +1,6 @@
 ---
-description: Run a feature/bug task through the full team pipeline — planner → coder → tester → reviewer — with autonomous handoff between stages. Defaults to verify-only (no tests written); pass --test to author automated tests.
-argument-hint: <task description> [--verify | --test]
+description: Run a feature/bug task through the full team pipeline — planner → coder → tester → (verifier, frontend only) → reviewer — with autonomous handoff between stages. Defaults to verify-only (no tests written); pass --test to author automated tests. Pass --no-browser to skip the browser verifier even on frontend tasks.
+argument-hint: <task description or backlog ID> [--verify | --test] [--no-browser]
 ---
 
 You are orchestrating the **/raptors:ship** pipeline for this task:
@@ -9,11 +9,20 @@ You are orchestrating the **/raptors:ship** pipeline for this task:
 
 Run the pipeline end to end. Use the Agent tool to invoke each stage; pass the previous stage's full output as the next stage's input. Do not do the work yourself — delegate to the agents.
 
+## Acceptance criteria — the contract for this ship
+
+Before step 1, locate the task's **Acceptance criteria**:
+- **Task came from a backlog file** (e.g. `/raptors:ship 0003` or an argument referencing `.claude/docs/backlogs/NNNN-*.md`) → read the file's `## Acceptance criteria` section. That's the contract. If the section is missing or empty, pause and ask the user to add it (via `/raptors:backlog` revision), or add it inline for this run if the user prefers.
+- **Ad-hoc task** → the planner derives the criteria as part of its output (`## Acceptance criteria` section). If the criteria are ambiguous, the planner escalates `needs-clarification` before you move on.
+
+Carry the criteria through every stage: the coder builds against them, the verifier walks them, the scribe checks the boxes at the end.
+
 ## Verification mode
 
-Read the flag from the arguments (strip it from the task description before passing it on):
+Read the flags from the arguments (strip them from the task description before passing it on):
 - `--test` → run the tester in **TEST mode** (verify AND author automated tests).
 - `--verify` (or no flag) → run the tester in **VERIFY mode** — typecheck/lint/build + exercise the behavior, **no test files written**. This is the default, tuned for rapid development.
+- `--no-browser` → skip the browser verifier (step 3.5) even on frontend tasks. Use for emergency hotfixes where the browser walk is too slow. Default: verifier runs on frontend changes.
 
 State which mode you're running in your final report.
 
@@ -30,6 +39,15 @@ State which mode you're running in your final report.
      - **First iteration AND (`outside-diff` OR `unclear`)** → invoke the **debugger** first (reproduce + confirm root cause), then hand its diagnosis to the **coder**. Mark the run as "debugger fired" — this gates the hardener stage below. If `outside-diff`, the feature exposed a pre-existing bug; fix it in-flight (don't ask the user to run `/raptors:fix` separately for something already diagnosed).
      - **Second iteration** → always invoke the **debugger** regardless of locality (the coder's first guess didn't work; stop thrashing and get a diagnosis). Mark "debugger fired".
    - Then re-run the **tester**. Loop at most twice total; if still failing, stop and report.
+3.5. **verifier** (CONDITIONAL — only if frontend paths touched AND `--no-browser` not set). Inspect the coder's changed-files list; if ≥1 file matches a frontend path pattern (`**/*.{tsx,jsx,vue,svelte,astro,html}`, lives under `components/` / `pages/` / `app/` / `routes/` / `views/` / `src/ui/`, or is a co-located CSS/style file), invoke the **verifier**. Hand it the acceptance criteria (from the backlog file or planner output), the task description, the designer spec if the designer ran, and the coder's summary. State in the final report that it was run (and why) or skipped (and why).
+   - `green` → every criterion met. Continue to step 4.
+   - `spec-not-met` → one or more criteria failed. Gate on cause locality the same way as the tester:
+     - **First iteration AND `inside-diff`** → send the failing items to the **coder** with the verifier's screenshots and measurements.
+     - **First iteration AND (`outside-diff` OR `unclear`)** → invoke the **debugger** first, then hand its diagnosis to the **coder**. Mark "debugger fired" so the hardener runs in step 6.
+     - **Second iteration** → always invoke the **debugger** first. Mark "debugger fired".
+   - Then re-run the **tester** and the **verifier**. Loop at most twice total.
+   - `blocked` (no browser MCP configured, dev server won't start, etc.) → **do not fail the ship**. Note the reason in the final report and continue — the verifier is an enhancement, not a gate. The user may not have the MCP wired up yet, and backend-focused projects don't need it.
+   - **Visual-judgment items** the verifier flagged as low-severity (not criteria failures, just design/polish observations) → surface in the final report; do not block ship.
 4. **security-reviewer** (CONDITIONAL — token-saving gate). Inspect the diff and invoke the security-reviewer **only if** the change:
    - touches **dependencies** (`package.json`, lockfiles, or any added/removed package), OR
    - touches a **sensitive surface** — authentication/authorization, user-input handling, file upload/parsing, secrets/env/credentials, crypto, raw SQL/queries, deserialization, or network fetches with untrusted URLs.
@@ -42,7 +60,7 @@ State which mode you're running in your final report.
    - `rule-proposed` → send the proposed lint config change to the **coder** to apply (lint/config files only, same PR), then re-run the **reviewer** on just the config change. Cap: 1 loop.
    - `test-recommended` → surface in the final report so the user can decide whether to add a regression test. No rerun.
    - `no-durable-guard` → skip, no action.
-7. **scribe** (knowledge capture) — after `APPROVE`, give the scribe a summary of what was built and any non-obvious decision/gotcha discovered. It drops a per-run note in `.claude/docs/notes/`, and records a decision in `.claude/docs/decisions/` if a real architectural call was made. **If this task came from the backlog** (e.g. you ran `/raptors:ship 0003` or referenced a `backlogs/` file), it also flips that item's `.claude/docs/backlogs/NNNN-<type>-<slug>.md` to `status: done` with a `completed:` date — or `partial` if only some of it landed. If nothing was learned worth keeping, it returns `nothing-to-capture` — that's fine.
+7. **scribe** (knowledge capture) — after `APPROVE`, give the scribe a summary of what was built and any non-obvious decision/gotcha discovered. It drops a per-run note in `.claude/docs/notes/`, and records a decision in `.claude/docs/decisions/` if a real architectural call was made. **If this task came from the backlog** (e.g. you ran `/raptors:ship 0003` or referenced a `backlogs/` file), it also checks the acceptance-criteria boxes on that file based on the verifier's output (or your ship summary if no verifier ran) and flips the status mechanically: all boxes checked → `status: done` with a `completed:` date; some boxes checked → `status: partial` (the unchecked ones stay open for the next run). If nothing was learned worth keeping, it returns `nothing-to-capture` — that's fine.
 
    **Bug and debt tickets filed from this run.** If the reviewer or tester surfaced a *separate* issue that was NOT fixed in this ship (a tangential bug, or a piece of tech debt uncovered while building), tell the scribe to file it as a new backlog item: `.claude/docs/backlogs/NNNN-bug-<slug>.md` (type: bug, priority chosen per the triage rule in `/raptors:build`) or `NNNN-debt-<slug>.md` (type: debt). This keeps everything in one queue so `/raptors:build` can pick it up on its next pass — no separate shelves to wrangle.
 
@@ -63,13 +81,15 @@ State which mode you're running in your final report.
 When the reviewer returns `APPROVE` (or you stop early), summarize for the user:
 
 ```
-## /raptors:ship result: <SHIPPED / BLOCKED at <stage>>
+## /raptors:ship result: <SHIPPED / SHIPPED-PARTIAL / BLOCKED at <stage>>
 
 **Task:** one line.
 **Mode:** verify (no tests) | test (tests authored).
 **Files changed:** list from the coder.
 **Verification:** what the tester ran/observed; tests added if TEST mode.
 **Debugger:** fired (why — outside-diff / unclear / second iteration) / not needed. If fired and uncovered a pre-existing bug that got fixed in-flight, note it here so the user knows the PR mixes feature + bug fix.
+**Browser verifier:** ran (verdict + screenshot folder) / skipped (why — no frontend paths touched / `--no-browser` set / no browser MCP configured / dev server didn't start).
+**Acceptance criteria:** N/M met. List any unmet items so the user knows what's left (SHIPPED-PARTIAL case).
 **Security:** ran (verdict) / skipped (why — no deps or sensitive surfaces touched).
 **Review:** verdict + any non-blocking issues left for the user.
 **Hardened:** lint rule added (which + where) / regression test recommended / no durable guard / skipped (debugger didn't fire).

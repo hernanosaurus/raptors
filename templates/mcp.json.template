@@ -1,8 +1,13 @@
 {
   "//": "Per-project MCP server config. Copy to .mcp.json (repo root) and edit.",
-  "//what": "MCP servers give the agents access to EXTERNAL tools — a database, an API, Jira, Figma, etc. Only add servers this project actually needs.",
+  "//what": "MCP servers give the agents access to EXTERNAL tools — a browser, a database, an API, Jira, Figma, etc. Only add servers this project actually needs.",
   "//secrets": "Never commit real secrets here. Use env var references and keep the real values in your shell/.env (gitignored).",
+  "//note-playwright": "Playwright MCP (for the verifier agent) is typically registered via `claude mcp add playwright npx @playwright/mcp@latest` (handled by /raptors:setup) rather than via this file — both approaches work. The example below is for reference if you prefer the file form.",
   "mcpServers": {
+    "//example-playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"]
+    },
     "//example-postgres": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-postgres", "${DATABASE_URL}"]

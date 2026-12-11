@@ -5,8 +5,8 @@ priority: medium       # high | medium | low
 title: <one-line task>
 phase: MVP
 # depends_on: [0002, 0005]
-# found_by: tester | reviewer | security-reviewer | debugger | researcher   # bug/debt only
-# severity: low | medium | high                                             # bug/debt only
+# found_by: tester | reviewer | security-reviewer | debugger | researcher | verifier   # bug/debt only
+# severity: low | medium | high                                                        # bug/debt only
 date: YYYY-MM-DD
 # completed: YYYY-MM-DD   (set when status == done)
 ---
@@ -14,6 +14,23 @@ date: YYYY-MM-DD
 ## Goal
 What "done" looks like — the outcome, not the implementation.
 For a bug: expected vs actual behavior. For debt: what gets cleaner and why.
+
+## Acceptance criteria
+Concrete, checkable things that must be true for this to count as built. Write each
+one so the **verifier** (or a human) can check it by looking at the result, not by
+reading the code. Mix behavioral ("clicking X opens Y"), measurable ("modal is
+horizontally AND vertically centered in the viewport"), and visual-judgment
+("spacing matches the design") criteria as needed.
+
+For a bug: the post-fix behaviors that prove it's fixed.
+For debt: the measurable improvement ("no component over 300 lines in src/ui/").
+
+Status flips mechanically: all boxes checked → `done`. Some checked → `partial`
+(the unchecked ones stay open and `/raptors:status` surfaces them).
+
+- [ ] <criterion 1>
+- [ ] <criterion 2>
+- [ ] <criterion 3>
 
 ## Notes
 Constraints, references, anything the shipper needs to know.
