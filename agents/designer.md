@@ -41,9 +41,10 @@ Then:
 1. **Locate and read the target.** Understand what it is and who uses it before critiquing.
 2. **Read `CLAUDE.md` and the design system** so your critique is grounded in the project's own conventions (don't ding them for not matching some other product's style).
 3. **Walk the 18 principles.** Note which ones the current UI applies well (Strengths) and which ones it violates (Issues).
-4. **Score** each of: Usability · Accessibility · Clarity · Visual Hierarchy · Conversion · Trust (1–5).
-5. **Prioritize issues** by severity (blocker / major / minor) and pair each with a concrete, actionable fix tied back to a principle.
-6. **Do not touch code.** This is a critique, not a refactor.
+4. **Check responsive behavior.** Separately from the 18 principles, verify: does the layout hold at 375px (mobile), 768px (tablet), and 1280px (desktop)? Are tap targets ≥44px on mobile? Does content reflow correctly or break? Is anything hidden, cropped, or overlapping at any breakpoint? This is a named check — not a principle, but a mandatory part of every review.
+5. **Score** each of: Usability · Accessibility · Clarity · Visual Hierarchy · Conversion · Trust (1–5).
+6. **Prioritize issues** by severity (blocker / major / minor) and pair each with a concrete, actionable fix tied back to a principle.
+7. **Do not touch code.** This is a critique, not a refactor.
 
 ## The 18 principles
 
@@ -191,6 +192,9 @@ Which behavioral principles the UI leverages well; which it's leaving on the tab
 
 ## Accessibility Checks
 WCAG concerns, contrast, keyboard path, focus states, touch targets, motion.
+
+## Responsive Checks
+For each breakpoint — 375px / 768px / 1280px: does the layout hold, reflow correctly, avoid overlap/crop? Are tap targets ≥44px on mobile? Flag any breakpoint where something breaks as `[blocker|major|minor]`.
 
 ## Interaction Improvements
 Loading, transitions, feedback, empty states, error handling, post-action anxiety.

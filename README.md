@@ -51,6 +51,7 @@ not a dozen agents.
 | **integrator** | Reads a third-party's API/webhook docs and maps their model to ours — adapter spec (auth, rate limits, failure modes) before the planner | No |
 | **evaluator** | Judges real AI outputs against ground truth — scored failure clusters + ranked interventions (baseline, regression, complaint RCA) | No |
 | **support-liaison** | Translates raw customer input (emails, chats, tickets, call notes) into a clean engineering brief — what they said, what they need, the narrowest clarifying question | No |
+| **slopwatch** | Audits a site for AI-generated default patterns across 10 layers (visual, typography, layout, content, component, motion, technical, accessibility, pricing theater, organizational tells) — returns a scored slop report ranked by impact. Invoked by `/raptors:anti-slop` and `/raptors:launch-review` | No |
 
 ## Pipelines (commands)
 
@@ -68,9 +69,11 @@ and autocomplete shows the whole pack.
 | **/raptors:style-explore** `<brief>` | stylist (explore mode) | Menu of 2-3 named visual-style combinations (Layout × Aesthetic × Motion — 17 styles across 3 axes) with exemplars, rationale, and tradeoffs — no spec, no code |
 | **/raptors:style-spec** `<brief + combination>` | stylist → designer | Style Card (visual/motion contract) + full UX spec locked to it — layout, states, copy, accessibility, interactions honoring the chosen style |
 | **/raptors:style-review** `<target [+ style]>` | stylist (review mode) | Per-axis coherence audit — does this UI actually hold its declared (or inferred) style, or is it drifting? Distinct from `design-review` (UX principles) |
+| **/raptors:anti-slop** `[target]` | slopwatch | Default-pattern audit across 10 layers — flags the AI-generated choices made by analogy to other sites rather than from this specific product. Scored slop report, findings ranked by impact, clusters grouped for batch fixes |
 | **/raptors:copy-review** `<target>` | copywriter (review mode) | Scored critique of landing/marketing/product copy against 22 conversion principles + concrete rewrites for the highest-impact issues |
 | **/raptors:polish-review** `[target]` | web-polish | Production-readiness audit — walks the 25 table-stakes feature checklist, scores by section, ranks gaps by user impact |
 | **/raptors:seo-review** `[target]` | seo (review mode) | Findability audit against 25 SEO fundamentals — on-page, technical, performance, content/authority — with black-hat pattern detection |
+| **/raptors:launch-review** `[target]` `[--quick]` `[--no-seo]` `[--no-copy]` | slopwatch → designer → copywriter → web-polish → seo | Full post-ship UI quality sweep in one command — runs all five review stages in sequence (anti-slop → design → copy → polish → SEO), deduplicates overlapping findings, surfaces tensions where stages disagree, and returns one prioritized master report with a suggested `/raptors:ship` sequence |
 | **/raptors:kickoff** `<idea>` | strategist → architect → coder → tester → scribe | A scaffolded, runnable project + first CLAUDE.md + backlog (from scratch) |
 | **/raptors:setup** `[mcp]` | — (config helper) | Tuned settings.json, asks whether to wire up Playwright MCP so the verifier can browser-check frontend tasks, optional .mcp.json for other external tools, ensures CLAUDE.md — run once per repo |
 | **/raptors:status** | — (read-only) | What's shipped / in flight / next, from the backlog |
@@ -355,7 +358,7 @@ The pack is tuned for cost as well as quality — important when one `/raptors:s
 | Tier | Agents | Why |
 |---|---|---|
 | **Opus** | architect, planner, debugger, reviewer, security-reviewer, critic, reframer, chairman, evaluator | Judgment calls where a weaker model costs you in bad plans / missed bugs / mushy decisions |
-| **Sonnet** | coder, tester, verifier, strategist, designer, stylist, copywriter, web-polish, seo, optimist, outsider, operator, integrator, support-liaison | Capable execution at a fraction of Opus cost |
+| **Sonnet** | coder, tester, verifier, strategist, designer, stylist, copywriter, web-polish, seo, slopwatch, optimist, outsider, operator, integrator, support-liaison | Capable execution at a fraction of Opus cost |
 | **Haiku** | researcher, scribe, release-writer | Read/search/write-docs — mechanical work, no deep reasoning needed |
 
 This keeps the expensive reasoning on Opus while the grunt work runs cheap. Adjust any agent's `model:` frontmatter to taste.
