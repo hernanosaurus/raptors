@@ -9,7 +9,10 @@
       "Bash(npx tsc --noEmit)",
       "Bash(git status)",
       "Bash(git diff:*)",
-      "Bash(git log:*)"
+      "Bash(git log:*)",
+      "Bash(git add -A)",
+      "Bash(git commit:*)",
+      "Bash(git rev-parse:*)"
     ],
     "deny": [
       "Bash(rm -rf:*)",

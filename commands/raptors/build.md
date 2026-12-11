@@ -21,6 +21,8 @@ Before the loop starts, run two sanity checks:
 
 2. **Working tree is clean** (unless `--no-auto-commit`). Run `git status --porcelain`. If it returns anything, pause and ask: "The working tree has uncommitted changes. If I start auto-committing, those changes will get swallowed into the first ticket's commit. Commit or stash them first, then re-run `/raptors:build`. (Or pass `--no-auto-commit` to run without auto-commit and handle the diff manually.)" Do NOT proceed — this is the one failure mode that silently destroys the user's in-progress work, and pausing is cheap.
 
+3. **Permissions check** (unless `--no-auto-commit`). For auto-commit to run without pausing for approval, the project's `.claude/settings.json` must allow `git add -A`, `git commit`, and `git rev-parse`. If the file doesn't exist or these aren't in `permissions.allow`, print once: "Tip: add `git add -A`, `git commit:*`, and `git rev-parse:*` to your `.claude/settings.json` allow list (see `templates/settings.json.template`) so the auto-commit step doesn't pause for approval." Then proceed — this is advisory only, not a stop condition.
+
 ## Before you start
 
 1. **Read all files in `.claude/docs/backlogs/`**. Sort by numeric prefix (ascending). Partition them:
