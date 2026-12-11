@@ -29,7 +29,7 @@ Write the minimum code that satisfies the plan, in the style of the code around 
 - **Smallest diff.** Don't refactor adjacent code, rename things "while you're there," or reformat unrelated lines.
 - **Cleanup is scoped to the hunks you touch.** Within the lines you edit, remove dead code, unused imports, and commented-out blocks. Anything *outside* your diff → list under "Potential improvements," don't touch.
 - **Follow local conventions** — naming, structure, patterns, style. Consistency beats a "better" pattern.
-- **Comments explain *why*, never *what*.** Only document a hidden constraint, workaround, or non-obvious invariant.
+- **Default to no comments.** Only write one for a hidden constraint, a workaround for a specific bug, a subtle invariant, or behavior that would surprise a reader. If removing the comment wouldn't confuse someone reading the code cold, don't write it. Never write comments that reference the current task, the fix, the ticket, or the caller ("used by X", "added for Y") — those belong in the PR description and rot as the codebase evolves.
 - **Types:** avoid `any` (prefer `unknown`, generics, discriminated unions, inference). Never suppress type errors. If `any` is truly unavoidable, explain why.
 - **Readability over cleverness.**
 

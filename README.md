@@ -37,6 +37,7 @@ not a dozen agents.
 | **tester** | Write tests, get the suite green | Tests only |
 | **reviewer** | Judge the diff → APPROVE / REQUEST_CHANGES | No |
 | **debugger** | Reproduce + root-cause a bug before any fix | No |
+| **hardener** | After a fix, proposes a durable guard (lint rule or regression test) so that class of bug can't silently return — runs at the end of `/raptors:fix` | No |
 | **security-reviewer** | Vulnerability + dependency audit, ranked by severity | No |
 | **scribe** | Maintains CLAUDE.md / docs / decision records — the team's memory | Docs only |
 | **release-writer** | PR descriptions, changelogs, release notes from a diff | No |
@@ -72,8 +73,8 @@ and autocomplete shows the whole pack.
 | **/raptors:kickoff** `<idea>` | strategist → architect → coder → tester → scribe | A scaffolded, runnable project + first CLAUDE.md + backlog (from scratch) |
 | **/raptors:setup** `[mcp]` | — (config helper) | Tuned settings.json, optional .mcp.json, ensures CLAUDE.md — run once per repo |
 | **/raptors:status** | — (read-only) | What's shipped / in flight / next, from the backlog |
-| **/raptors:ship** `<task>` `[--verify\|--test]` | (architect) → planner → (designer) → coder → tester → (security) → reviewer → scribe | Working, verified, reviewed change + captured knowledge |
-| **/raptors:fix** `<bug>` `[--verify\|--test]` | debugger → planner → coder → tester → (security) → reviewer → scribe | Root-caused, verified fix + lesson recorded |
+| **/raptors:ship** `<task>` `[--verify\|--test]` | (architect) → planner → (designer) → coder → tester (bug-found loop invokes debugger if cause is outside-diff / unclear / second iteration) → (security) → reviewer → (hardener, only if debugger fired) → scribe | Working, verified, reviewed change + captured knowledge. Mid-ship bugs get root-caused and, if a durable guard fits, a lint rule lands in the same PR. |
+| **/raptors:fix** `<bug>` `[--verify\|--test]` | debugger → planner → coder → tester → (security) → reviewer → (hardener) → scribe | Root-caused, verified fix + durable guard (lint rule or test recommendation) + lesson recorded |
 | **/raptors:triage** `<idea>` | strategist → planner | A ready-to-ship scoped task (no code) |
 | **/raptors:backlog** `<idea/list/epic>` | strategist → scribe | One or many tickets filed under `.claude/docs/backlogs/` (no code, no plan) |
 | **/raptors:review** `[base/PR]` | (tester) → reviewer | Verdict on a diff |

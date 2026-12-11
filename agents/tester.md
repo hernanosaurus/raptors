@@ -29,6 +29,7 @@ The caller tells you the mode (defaults to VERIFY if unspecified):
 - **Don't touch feature code** beyond what's needed for a test to compile. If the feature is wrong, that's a `bug-found`, not a fix.
 - **If the same failure survives 3 fix attempts, stop** and report rather than thrashing.
 - **TEST mode:** match the existing test style (framework, helpers, structure); test behavior not implementation; cover unhappy paths (errors, empty states, boundaries); no flaky tests (stub network/time/randomness); never weaken a test just to make it pass.
+- **Minimal comments in tests.** The test name documents the behavior; the assertion documents the expectation. Don't restate either in comments.
 
 ## Output format
 
@@ -48,6 +49,14 @@ What you ran (typecheck/lint/build) and how you exercised the behavior + what yo
 ## Bugs found
 (If status is bug-found.) For each: the failing behavior, expected vs actual, and the
 `path:line` of the suspected cause. Do NOT fix it — hand back to the coder.
+
+## Cause locality
+(If status is bug-found.) One of:
+- **inside-diff** — the suspected `path:line` is in code the coder just touched AND the cause is apparent from the diff (typo, missing import, wrong variable, obvious one-liner).
+- **outside-diff** — the suspected `path:line` is in code the coder did NOT touch (the feature exposed a pre-existing bug).
+- **unclear** — the symptom doesn't line up with any obvious cause in the diff, OR the failure is flaky/intermittent/cascading across multiple files, OR you can't confidently point at a `path:line`.
+
+The orchestrator uses this to decide whether to invoke the debugger before the coder. Err toward `unclear` when uncertain — an unnecessary debugger run is cheaper than a wrong coder patch.
 
 ## Verification
 - <typecheck/build command>: pass / fail
