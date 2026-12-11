@@ -74,14 +74,15 @@ and autocomplete shows the whole pack.
 | **/raptors:setup** `[mcp]` | — (config helper) | Tuned settings.json, optional .mcp.json, ensures CLAUDE.md — run once per repo |
 | **/raptors:status** | — (read-only) | What's shipped / in flight / next, from the backlog |
 | **/raptors:ship** `<task>` `[--verify\|--test]` | (architect) → planner → (designer) → coder → tester (bug-found loop invokes debugger if cause is outside-diff / unclear / second iteration) → (security) → reviewer → (hardener, only if debugger fired) → scribe | Working, verified, reviewed change + captured knowledge. Mid-ship bugs get root-caused and, if a durable guard fits, a lint rule lands in the same PR. |
+| **/raptors:build** | loop → `/raptors:ship` per queue item (features + bugs + debt in `.claude/docs/backlogs/`, `priority: high` bugs interrupt the feature flow) → bugs/debt discovered mid-ship get filed back to the queue | Autopilot: works the whole backlog — ships features, fixes bugs, pays down debt — in priority order. The hardener fires inside ship so the loop stops re-introducing the same class of bug. Pauses only on real blockers. |
 | **/raptors:fix** `<bug>` `[--verify\|--test]` | debugger → planner → coder → tester → (security) → reviewer → (hardener) → scribe | Root-caused, verified fix + durable guard (lint rule or test recommendation) + lesson recorded |
 | **/raptors:triage** `<idea>` | strategist → planner | A ready-to-ship scoped task (no code) |
-| **/raptors:backlog** `<idea/list/epic>` | strategist → scribe | One or many tickets filed under `.claude/docs/backlogs/` (no code, no plan) |
+| **/raptors:backlog** `<idea/list/epic>` `[--feature\|--bug\|--debt]` `[--priority ...]` | strategist → scribe | One or many tickets filed under `.claude/docs/backlogs/` as `NNNN-<type>-<slug>.md`. Features by default; `--bug`/`--debt` for other types (all share one queue). No code, no plan. |
 | **/raptors:review** `[base/PR]` | (tester) → reviewer | Verdict on a diff |
 | **/raptors:explore** `<question>` | researcher(s) | A cited map of the codebase |
 | **/raptors:onboard** `[area]` | researcher(s) → scribe | Project mental model, persisted to CLAUDE.md |
 | **/raptors:digest** | scribe (digest mode) | Folds accumulated `.claude/docs/notes/` into CLAUDE.md / README — human-approved diff |
-| **/raptors:debt** `[area]` `[--verify\|--test]` | researcher + reviewer → (ship per item) → scribe | Prioritized debt, paid down safely with consent |
+| **/raptors:debt** `[area]` `[--verify\|--test]` | researcher + reviewer → scribe files `NNNN-debt-*.md` into the unified backlog → (ship per approved item) → scribe | Prioritized debt audit → tickets land in `.claude/docs/backlogs/` so `/raptors:build` can pay them down alongside features |
 | **/raptors:audit** `[scope]` `[--verify\|--test]` | security-reviewer → (ship per fix) → re-audit → scribe | Ranked vulns, remediated with consent |
 | **/raptors:release** `[base/PR/range]` | release-writer | PR description / changelog / release notes |
 | **/raptors:integrate** `<vendor + docs URL / payloads path>` | integrator → planner | Adapter spec (auth, data mapping, rate limits, failure modes) + implementation approach — for wiring third-party APIs (e-commerce, help desks, CRMs, payments) |
@@ -105,14 +106,70 @@ and autocomplete shows the whole pack.
 > raw queries). Routine changes skip it and pay no extra tokens. For a full, deliberate
 > sweep, run `/raptors:audit` on a cadence (before releases, after dependency bumps).
 
+### Workflows: starting a new product vs. continuing an existing one
+
+Two entry points, same destination — a warm `CLAUDE.md`, a populated backlog, and a loop you can hand off to.
+
+#### A. Starting a brand-new product
+
+```
+raptors install            # drop the pack into the repo (once)
+/raptors:setup             # tune settings.json / optional .mcp.json / ensure CLAUDE.md exists
+/raptors:kickoff "<idea>"  # strategist → architect → coder → tester → scribe
+                           #   seeds the stack, scaffolds a runnable skeleton,
+                           #   writes the first CLAUDE.md, and files the ordered
+                           #   backlog into .claude/docs/backlogs/ (all type: feature)
+/raptors:status            # eyeball the queue before you turn autopilot on
+/raptors:build             # autopilot the whole queue — ships features, files any
+                           #   bugs/debt it finds back into the same backlog,
+                           #   lets high-priority bugs interrupt feature flow,
+                           #   and hardens against repeats (lint rule or test rec)
+```
+
+That's it for the greenfield path. `/raptors:build` pauses only when a decision genuinely needs you — answer the question, re-run it, it picks up where it left off.
+
+#### B. Continuing an existing product (new to you, or gone cold)
+
+```
+raptors install            # drop the pack into the repo (once)
+/raptors:setup             # same as above — permissions + CLAUDE.md
+/raptors:onboard           # researcher(s) → scribe
+                           #   maps architecture, run/build/test commands, risky
+                           #   areas, and writes a lean CLAUDE.md (or drift-checks
+                           #   an existing one). Next session starts warm.
+/raptors:backlog "<ideas>" # file the work you want done as tickets
+                           #   (or /raptors:debt to audit tech debt and file it
+                           #    into the same backlog as type: debt)
+/raptors:status            # see what's queued, by type and priority
+/raptors:build             # same autopilot loop as above
+```
+
+Variants:
+- Want to build one specific thing instead of the whole queue? `/raptors:ship <task>` (or a backlog ID like `/raptors:ship 0003`).
+- Have a specific bug? `/raptors:fix "<description>"` — reproduces, roots-causes, fixes, hardens against repeats.
+- Not sure what's in the codebase? `/raptors:explore "<question>"` to map it first.
+
+#### How the backlog grows and what feeds it
+
+Everything buildable — features, bugs, tech debt — lives in `.claude/docs/backlogs/` as `NNNN-<type>-<slug>.md`. The type is in the filename AND in frontmatter, so you can scan the directory and immediately see what's queued. Four pipelines feed this queue:
+
+| Source                                    | Writes                                   |
+|-------------------------------------------|------------------------------------------|
+| `/raptors:kickoff`                        | initial `NNNN-feature-*.md` (one per MVP task) |
+| `/raptors:backlog`                        | `NNNN-feature-*.md` by default; `--bug` / `--debt` for other types |
+| `/raptors:debt`                           | `NNNN-debt-*.md` (audit output)          |
+| `/raptors:build` or `/raptors:ship` finds a bug mid-run | `NNNN-bug-*.md` (filed automatically, priority triaged) |
+
+`/raptors:build` reads all of them as one queue: `priority: high` first (bugs → debt → features), then medium (features → bugs → debt — momentum), then low. A `high` bug filed mid-run interrupts the feature flow.
+
 ### The 6-month lifecycle
 
 The pack is built for a project you live with, not just a one-off task:
 
 - **Set up:** `/raptors:setup` once per repo to tune permissions (`settings.json`), wire external tools (`.mcp.json`), and ensure `CLAUDE.md` exists.
 - **Start:** `/raptors:kickoff` for a from-scratch app (scaffold + first `CLAUDE.md` + backlog), or `/raptors:onboard` a cold existing repo → warm `CLAUDE.md` for everyone after you. Track progress anytime with `/raptors:status`.
-- **Build:** `/raptors:triage` to scope → `/raptors:ship` to build (the scribe captures what's learned each time).
-- **Maintain:** `/raptors:fix` bugs with reproduction-first discipline; `/raptors:debt` to clean up safely; `/raptors:audit` to keep deps/security healthy.
+- **Build:** `/raptors:triage` to scope → `/raptors:ship` to build (the scribe captures what's learned each time), or `/raptors:build` to autopilot the entire backlog — features, bugs, and debt share one queue (`.claude/docs/backlogs/`, filename `NNNN-<type>-<slug>.md`), high-priority bugs interrupt the feature flow, and the hardener learns from every fix so the same bug can't silently return.
+- **Maintain:** `/raptors:fix` bugs with reproduction-first discipline; `/raptors:debt` to audit and file debt tickets into the same backlog; `/raptors:audit` to keep deps/security healthy.
 - **Deliver:** `/raptors:review` before merge; `/raptors:release` for PR text and changelogs.
 
 The thread that makes it compound: **the scribe writes down what the team learns**, so month 6 isn't day-one for the 180th time.

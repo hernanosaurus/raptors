@@ -1,17 +1,24 @@
 ---
 status: pending
+type: feature          # feature | bug | debt
+priority: medium       # high | medium | low
 title: <one-line task>
 phase: MVP
 # depends_on: [0002, 0005]
+# found_by: tester | reviewer | security-reviewer | debugger | researcher   # bug/debt only
+# severity: low | medium | high                                             # bug/debt only
 date: YYYY-MM-DD
 # completed: YYYY-MM-DD   (set when status == done)
 ---
 
 ## Goal
 What "done" looks like — the outcome, not the implementation.
+For a bug: expected vs actual behavior. For debt: what gets cleaner and why.
 
 ## Notes
 Constraints, references, anything the shipper needs to know.
+For a bug: steps to reproduce, `path:line` of suspected cause (if known).
+For debt: `path:line` refs and the cost of leaving it.
 
 ## Progress
 - YYYY-MM-DD: captured

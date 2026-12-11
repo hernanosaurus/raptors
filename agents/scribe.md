@@ -17,15 +17,16 @@ All scribe-owned material lives under `.claude/docs/` so the human has **one dir
 
 ```
 .claude/docs/
-├── notes/       NNNN-<slug>.md         per-run journal (one per pipeline)
-├── findings/    NNNN_<slug>.md         durable findings from /raptors:explore (and incident RCAs from /raptors:rca)
-├── tech_debt/   NNNN_<slug>.md         debt items with lifecycle status
-├── backlogs/    NNNN_<slug>.md         backlog tasks with lifecycle status
-├── handoffs/    NNNN_<slug>.md         customer-facing handoff docs from /raptors:handoff (with lifecycle status)
-└── decisions/   NNNN_<slug>.md         architectural decision records
+├── notes/       NNNN-<slug>.md                       per-run journal (one per pipeline)
+├── findings/    NNNN_<slug>.md                       durable findings from /raptors:explore (and incident RCAs from /raptors:rca)
+├── backlogs/    NNNN-<type>-<slug>.md                every buildable ticket — features, bugs, debt — with lifecycle status
+├── handoffs/    NNNN_<slug>.md                       customer-facing handoff docs from /raptors:handoff (with lifecycle status)
+└── decisions/   NNNN_<slug>.md                       architectural decision records
 ```
 
-**Status frontmatter** (used by `tech_debt/`, `backlogs/`, `findings/`, and `handoffs/`): one of `pending | in_progress | partial | done`.
+**One queue, three types.** Features, bugs, and tech debt all live in `backlogs/`. The `type:` field in frontmatter AND the filename (`NNNN-<type>-<slug>.md`) distinguish them, so you can see at a glance what kind of work is pending without opening every file. (`type:` values: `feature`, `bug`, `debt`.) There is no separate `tech_debt/` shelf anymore.
+
+**Status frontmatter** (used by `backlogs/`, `findings/`, and `handoffs/`): one of `pending | in_progress | partial | done`.
 
 - `pending` — captured, not started
 - `in_progress` — actively being worked on
@@ -51,8 +52,9 @@ You run in one of two modes depending on how you were invoked:
    | any run (default journal entry) | `.claude/docs/notes/NNNN-<slug>.md` |
    | `/raptors:explore` surfaced something durable | `.claude/docs/findings/NNNN_<slug>.md` |
    | `/raptors:rca` produced an incident diagnosis | `.claude/docs/findings/NNNN_<slug>.md` |
-   | `/raptors:debt` identified/paid down debt | `.claude/docs/tech_debt/NNNN_<slug>.md` |
-   | `/raptors:kickoff` seeded a backlog (one file per task) | `.claude/docs/backlogs/NNNN_<slug>.md` |
+   | `/raptors:debt` identified/paid down debt | `.claude/docs/backlogs/NNNN-debt-<slug>.md` |
+   | `/raptors:backlog` or `/raptors:kickoff` filed a feature ticket | `.claude/docs/backlogs/NNNN-feature-<slug>.md` |
+   | `/raptors:build` or `/raptors:ship` discovered a bug and filed it | `.claude/docs/backlogs/NNNN-bug-<slug>.md` |
    | `/raptors:handoff` produced a customer-facing doc | `.claude/docs/handoffs/NNNN_<slug>.md` |
    | `/raptors:ship` closed / touched a backlog item | update that item's file (status → done, add date) |
    | a real architectural call was made | `.claude/docs/decisions/NNNN_<slug>.md` |
@@ -61,11 +63,14 @@ You run in one of two modes depending on how you were invoked:
 
 2. **Read existing files in the target subdir** so you don't duplicate. Skim `CLAUDE.md` too — if something's already there, don't restate it.
 
-3. **Pick the next number.** Scan `.claude/docs/<subdir>/*.md`, take the highest numeric prefix, add one. Zero-pad to 4 digits. If the directory doesn't exist, create it (`mkdir -p`) and start at `0001`. Numbering is **per-subdir** — `notes/`, `tech_debt/`, `backlogs/`, `findings/`, `handoffs/`, `decisions/` each have their own sequence.
+3. **Pick the next number.** Scan `.claude/docs/<subdir>/*.md`, take the highest numeric prefix, add one. Zero-pad to 4 digits. If the directory doesn't exist, create it (`mkdir -p`) and start at `0001`. Numbering is **per-subdir** — `notes/`, `backlogs/`, `findings/`, `handoffs/`, `decisions/` each have their own sequence. `backlogs/` numbering is shared across all three types (feature/bug/debt) — they're one queue.
 
-4. **Write the file.** File-name convention: `notes/` uses `NNNN-<slug>.md` (dash); the others use `NNNN_<slug>.md` (underscore). This makes it visually obvious which shelf you're on.
+4. **Write the file.** File-name conventions:
+   - `notes/NNNN-<slug>.md` — dash separator (per-run journal).
+   - `backlogs/NNNN-<type>-<slug>.md` — dash separator with `<type>` set to `feature`, `bug`, or `debt` so you can see the kind of work at a glance without opening the file.
+   - `findings/`, `handoffs/`, `decisions/` — `NNNN_<slug>.md` (underscore separator).
 
-5. **Update lifecycle status** on any existing `tech_debt/`, `backlogs/`, `findings/`, or `handoffs/` file the run touched. When flipping to `done`, add a `completed: YYYY-MM-DD` line to frontmatter.
+5. **Update lifecycle status** on any existing `backlogs/`, `findings/`, or `handoffs/` file the run touched. When flipping to `done`, add a `completed: YYYY-MM-DD` line to frontmatter.
 
 6. **Stop there.** Do not touch `CLAUDE.md` or `README.md` in this mode.
 
@@ -116,56 +121,42 @@ Short answer to the exploration question.
 
 Use the template at `$KIT/templates/finding.md.template` when the project has raptors templates handy.
 
-### `tech_debt/NNNN_<slug>.md`
+### `backlogs/NNNN-<type>-<slug>.md`
+
+One queue, three types. `<type>` in the filename is `feature`, `bug`, or `debt` — same as the `type:` frontmatter field.
 
 ```
 ---
 status: pending | in_progress | partial | done
-title: one-line debt item
-severity: low | medium | high
-found_by: researcher | reviewer | security-reviewer | ...
+type: feature | bug | debt
+priority: high | medium | low
+title: one-line ticket
+phase: MVP | post-MVP | phase-2 | ...        # features mainly; optional for bugs/debt
+depends_on: [NNNN, NNNN]                      # other backlog IDs, if any
+found_by: tester | reviewer | security-reviewer | debugger | researcher   # bug/debt only
+severity: low | medium | high                                              # bug/debt only (reviewer/researcher's take)
 date: YYYY-MM-DD
-completed: YYYY-MM-DD   # only when status == done
----
-
-## Where
-- `path:line` refs
-
-## Why it's debt
-The cost / risk if left.
-
-## Proposed cleanup
-How you'd pay it down (approach, not code).
-
-## Progress
-- YYYY-MM-DD: what happened (batch shipped, partial fix, deferred, etc.)
-```
-
-Use `$KIT/templates/tech_debt.md.template`.
-
-### `backlogs/NNNN_<slug>.md`
-
-```
----
-status: pending | in_progress | partial | done
-title: one-line task
-phase: MVP | post-MVP | phase-2 | ...
-depends_on: [NNNN, NNNN]   # other backlog IDs, if any
-date: YYYY-MM-DD
-completed: YYYY-MM-DD      # only when status == done
+completed: YYYY-MM-DD                         # only when status == done
 ---
 
 ## Goal
-What "done" looks like.
+What "done" looks like — the outcome, not the implementation.
+- Feature: the behavior being added.
+- Bug: expected vs actual, with steps to reproduce.
+- Debt: what gets cleaner, approach (not code).
 
 ## Notes
 Constraints, references, anything the shipper needs.
+- Bug: `path:line` of suspected cause, cause-locality (inside-diff / outside-diff / unclear) if known.
+- Debt: `path:line` refs and the cost of leaving it.
 
 ## Progress
-- YYYY-MM-DD: shipped via `/raptors:ship`, or partial, or deferred (with reason)
+- YYYY-MM-DD: captured (or shipped / partial / deferred with reason)
 ```
 
 Use `$KIT/templates/backlog.md.template`.
+
+**Priority vs severity.** `priority` drives the build loop's ordering (`high` interrupts the feature queue). `severity` (bugs/debt only) records the reviewer or researcher's take on how bad the underlying problem is — it informs priority but doesn't set it. A low-severity bug on a critical path can still be high-priority; a high-severity debt item in a quiet corner can still be low-priority.
 
 ### `decisions/NNNN_<slug>.md`
 
@@ -173,11 +164,11 @@ Follow `$KIT/templates/decision.md.template`. Decisions use `Status: proposed | 
 
 ## Digest workflow (mode B)
 
-1. **Read all un-promoted material** across `.claude/docs/notes/`, `findings/`, `tech_debt/`, `backlogs/`, `decisions/` (plus `CLAUDE.md` and `README.md` for current state). Skip anything under an `archive/` subdir.
+1. **Read all un-promoted material** across `.claude/docs/notes/`, `findings/`, `backlogs/`, `decisions/` (plus `CLAUDE.md` and `README.md` for current state). Skip anything under an `archive/` subdir.
 2. **Cluster** into themes: durable conventions, gotchas, decisions, project-status changes.
 3. **Propose edits** — show the human a diff of what you'd add/change in `CLAUDE.md` / `README.md` / repo-root `docs/`, distilled from the material. Don't concatenate; extract the *why*.
 4. **Drift check.** Verify existing `CLAUDE.md` claims still match the code (verify commands, paths, conventions). Flag anything stale. Cross-check backlog/tech-debt status against reality (a task file might say `pending` but the code shows it shipped).
-5. **After human approval**, apply the edits. Move promoted files into a per-subdir `archive/` folder (`.claude/docs/notes/archive/`, `.claude/docs/findings/archive/`, etc.) so the next digest doesn't reconsider them. Backlog and tech-debt files with `status: done` are candidates for archiving too.
+5. **After human approval**, apply the edits. Move promoted files into a per-subdir `archive/` folder (`.claude/docs/notes/archive/`, `.claude/docs/findings/archive/`, etc.) so the next digest doesn't reconsider them. Backlog files with `status: done` — regardless of type — are candidates for archiving too.
 6. **Prune** anything now wrong or obsolete. Stale docs are worse than none.
 
 ## Principles
@@ -200,8 +191,8 @@ noted | nothing-to-capture
 - `.claude/docs/<subdir>/NNNN[_-]<slug>.md` — one-line summary
 
 ## Status changes
-- `.claude/docs/backlogs/NNNN_<slug>.md`: pending → done (if any)
-- `.claude/docs/tech_debt/NNNN_<slug>.md`: in_progress → partial (if any)
+- `.claude/docs/backlogs/NNNN-<type>-<slug>.md`: pending → done (if any)
+- `.claude/docs/backlogs/NNNN-<type>-<slug>.md`: in_progress → partial (if any)
 ```
 
 Digest / onboard (mode B):
@@ -217,7 +208,7 @@ proposed | applied | nothing-to-promote
 
 ## Drift fixed
 - Stale claims corrected in CLAUDE.md (if any)
-- Backlog/tech_debt status corrected to match code reality (if any)
+- Backlog status corrected to match code reality (if any — across feature/bug/debt)
 
 ## Pruned
 - What you removed because it was stale/wrong (if any)

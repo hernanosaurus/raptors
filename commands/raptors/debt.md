@@ -21,7 +21,7 @@ Read the flag (strip it from the scope before passing it on):
    - Duplicated logic, drift from conventions, oversized modules.
    - Outdated patterns the rest of the codebase has moved past.
    Produce a prioritized debt list (impact × risk × effort), each item with `path:line`.
-2. **scribe** (capture the audit) — for each item in the prioritized list, drop a file at `.claude/docs/tech_debt/NNNN_<slug>.md` with `status: pending`. Use `templates/tech_debt.md.template`. This records the finding even if the user defers acting on it, so debt doesn't get re-discovered every audit.
+2. **scribe** (capture the audit) — for each item in the prioritized list, drop a file at `.claude/docs/backlogs/NNNN-debt-<slug>.md` with `status: pending`, `type: debt`, and `priority:` mapped from the impact×risk×effort scoring (high / medium / low). Use `templates/backlog.md.template`. Record the researcher/reviewer's `severity:` separately on the file — priority drives queue ordering, severity records how bad the underlying problem is. This records the finding even if the user defers acting on it, so debt doesn't get re-discovered every audit, and it lives in the same queue `/raptors:build` reads so autopilot can pay it down alongside features.
 3. **Pause and present the list to the user.** Reference the newly written files by path. Let them pick which items to act on. Do NOT clean up everything automatically — debt cleanup without consent is how things break.
 4. For each **approved** item:
    - Have the **scribe** flip that item's status to `in_progress` (and add a `Progress` line with the date).
@@ -43,8 +43,8 @@ Read the flag (strip it from the scope before passing it on):
 **Mode:** verify (no tests) | test (tests authored).
 **Audited:** scope.
 **Debt found:** prioritized list (with path refs).
-**Captured:** `.claude/docs/tech_debt/NNNN_*.md` files written (count + paths).
-**Cleaned up (approved):** what changed, per batch, with verification status + which tech_debt files flipped to `done` / `partial`.
+**Captured:** `.claude/docs/backlogs/NNNN-debt-*.md` files written (count + paths) — all with `type: debt` so `/raptors:build` can see them in the main queue.
+**Cleaned up (approved):** what changed, per batch, with verification status + which backlog items flipped to `done` / `partial`.
 **Deferred:** what the user chose not to do — still on file as `pending`.
 **Conventions codified:** any notes the scribe dropped for the next digest.
 ```

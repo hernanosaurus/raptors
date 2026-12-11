@@ -30,7 +30,7 @@ KIT="$(raptors where 2>/dev/null || echo "$HOME/Documents/raptors")"
 
 5. **Decision records:** the scribe's shelf at `.claude/docs/decisions/` is created by `raptors install`. You don't need to do anything here — decisions are written per-run when a real architectural call is made, following `$KIT/templates/decision.md.template`.
 
-> Note: the full scribe shelf (`.claude/docs/notes/`, `findings/`, `tech_debt/`, `backlogs/`, `decisions/`) is created by `raptors install` — you don't need to do anything here.
+> Note: the full scribe shelf (`.claude/docs/notes/`, `findings/`, `backlogs/`, `handoffs/`, `decisions/`) is created by `raptors install` — you don't need to do anything here.
 
 ## Rules
 
