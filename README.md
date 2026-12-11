@@ -75,7 +75,7 @@ and autocomplete shows the whole pack.
 | **/raptors:setup** `[mcp]` | — (config helper) | Tuned settings.json, asks whether to wire up Playwright MCP so the verifier can browser-check frontend tasks, optional .mcp.json for other external tools, ensures CLAUDE.md — run once per repo |
 | **/raptors:status** | — (read-only) | What's shipped / in flight / next, from the backlog |
 | **/raptors:ship** `<task>` `[--verify\|--test]` `[--no-browser]` | (architect) → planner → (designer) → coder → tester (bug-found loop invokes debugger if cause is outside-diff / unclear / second iteration) → **(verifier, only if frontend paths touched)** → (security) → reviewer → (hardener, only if debugger fired) → scribe | Working, verified, reviewed change + captured knowledge. Frontend tasks additionally get **browser verification**: the verifier walks the ticket's Acceptance criteria (checked for real in a Chromium window — centered things measured, clicks exercised, states screenshotted) and hands the coder a precise list of what's missing. Mid-ship bugs get root-caused and, if a durable guard fits, a lint rule lands in the same PR. |
-| **/raptors:build** | loop → `/raptors:ship` per queue item (features + bugs + debt in `.claude/docs/backlogs/`, `priority: high` bugs interrupt the feature flow) → bugs/debt discovered mid-ship get filed back to the queue | Autopilot: works the whole backlog — ships features, fixes bugs, pays down debt — in priority order. The hardener fires inside ship so the loop stops re-introducing the same class of bug. The verifier fires inside ship on frontend items so the loop actually confirms the UI matches the ticket's Acceptance criteria (no silent "it compiled, ship it"). Pauses only on real blockers. |
+| **/raptors:build** `[--no-auto-commit]` | loop → `/raptors:ship` per queue item (features + bugs + debt in `.claude/docs/backlogs/`, `priority: high` bugs interrupt the feature flow) → bugs/debt discovered mid-ship get filed back to the queue → auto-commit per shipped item | Autopilot: works the whole backlog — ships features, fixes bugs, pays down debt — in priority order. The hardener fires inside ship so the loop stops re-introducing the same class of bug. The verifier fires inside ship on frontend items so the loop actually confirms the UI matches the ticket's Acceptance criteria. **Auto-commits each shipped item** (`feat: …`, `fix: …`, `chore: …`) with a short bulleted message so history stays clean and rollbacks are per-ticket — never pushes, that's still your call. Opt out with `--no-auto-commit`. Pauses only on real blockers. |
 | **/raptors:fix** `<bug>` `[--verify\|--test]` | debugger → planner → coder → tester → (security) → reviewer → (hardener) → scribe | Root-caused, verified fix + durable guard (lint rule or test recommendation) + lesson recorded |
 | **/raptors:triage** `<idea>` | strategist → planner | A ready-to-ship scoped task (no code) |
 | **/raptors:backlog** `<idea/list/epic>` `[--feature\|--bug\|--debt]` `[--priority ...]` | strategist → scribe | One or many tickets filed under `.claude/docs/backlogs/` as `NNNN-<type>-<slug>.md`. Features by default; `--bug`/`--debt` for other types (all share one queue). No code, no plan. |
@@ -124,6 +124,26 @@ and autocomplete shows the whole pack.
 > the ship continues without browser checks — graceful degradation, not failure. Add
 > `--no-browser` to any single ship to skip verification on frontend tasks (emergency
 > hotfixes).
+
+### Commits: manual on /raptors:ship, automatic on /raptors:build
+
+Two different modes because the two commands have different purposes:
+
+- **`/raptors:ship <task>`** — you're doing one intentional thing and will look at
+  the diff. Ship never commits. It prints a copy-paste-ready `git commit` command
+  in the final report (short headline + bulleted body) so you can land it with one
+  keystroke after eyeballing.
+- **`/raptors:build`** — autopilot. If committing required a human for each ticket,
+  autopilot wouldn't be autopilot. Build **auto-commits per shipped item** with a
+  small bulleted message (`feat: …`, `fix: …`, `chore: …`, with the backlog ID in
+  parens so every commit traces back to its ticket file). Rollbacks stay per-ticket;
+  `git log --oneline` reads like a changelog. Push is still a human decision — the
+  loop never pushes.
+
+Both use the same commit-message style: **one-line headline, blank line, 2-5 short
+bullets describing what landed.** No trailing noise, no co-author tags, no prose
+paragraphs — scannable by design. Opt out of auto-commit on a single build run with
+`--no-auto-commit` (use when you want to review the whole run as one diff).
 
 ### Acceptance criteria: the contract every ticket must have
 
@@ -238,6 +258,8 @@ cd /path/to/project
 raptors install .           # copy agents+commands into ./.claude — personal by default
 raptors install . --shared  # OR install so the team can commit .claude/ to the repo
 raptors install . --dry-run # preview what would change — writes nothing
+raptors install . --no-git  # skip the git-init prompt (e.g. CI, scripted installs)
+raptors install . --remote git@github.com:you/proj.git   # init repo + set origin
 raptors link .              # OR symlink them (pack edits auto-propagate)
 raptors update .            # re-copy latest pack files after you pull updates
 raptors remove .            # recall the pack (leaves CLAUDE.md and .bak files alone)
@@ -251,6 +273,14 @@ never duplicates the entry; if the repo already has an `!.claude/` un-ignore rul
 team that deliberately shares the pack), it's respected — nothing is added. Pass
 `--shared` when the team wants the pack committed alongside the code. `update` /
 `update-all` never touch `.gitignore` — the sharing decision is made at install time.
+
+**Git init on first install.** If the target isn't already a git repo, `raptors install`
+asks once whether to `git init` (recommended — `/raptors:build`'s auto-commit needs a
+repo, and cheap rollback between tickets is worth having from day one). It also offers
+to set `origin` to a remote URL if you provide one (optional — commits work locally
+without a remote; push whenever you're ready). Pass `--no-git` to skip the prompt
+(scripted installs, or when you prefer to init the repo yourself). Existing repos are
+never touched.
 
 **Safe to run on a repo that already has a `.claude/`.** The installer only writes
 the files it owns; your other agents/commands are untouched. If a name *does* collide

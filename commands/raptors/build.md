@@ -1,11 +1,25 @@
 ---
-description: Run every pending and in-progress backlog item autonomously — features, bugs, and debt all live in one queue (.claude/docs/backlogs/). Loops /raptors:ship over each item, files newly discovered bugs and debt back into the same queue, lets high-priority bugs interrupt the feature flow, hardens against repeat bugs, pauses only for genuine blockers, and appends a plain-language run summary when done.
-argument-hint: (no arguments — picks up from the backlog)
+description: Run every pending and in-progress backlog item autonomously — features, bugs, and debt all live in one queue (.claude/docs/backlogs/). Loops /raptors:ship over each item, files newly discovered bugs and debt back into the same queue, lets high-priority bugs interrupt the feature flow, hardens against repeat bugs, auto-commits per shipped item so the loop stays truly autonomous, pauses only for genuine blockers, and appends a plain-language run summary when done.
+argument-hint: [--no-auto-commit]
 ---
 
 You are orchestrating the **/raptors:build** pipeline — an autonomous loop that works the unified backlog (`.claude/docs/backlogs/`), where **features, bugs, and tech debt all share one queue**. The filename convention is `NNNN-<type>-<slug>.md` so the type is visible at a glance; the frontmatter has `type:` (`feature | bug | debt`) and `priority:` (`high | medium | low`).
 
 Goal: get through as much of the backlog as possible without interrupting the user, learn from every bug fix (via the hardener) so the loop stops re-introducing the same class of mistake, and pause only when a decision genuinely cannot be made without the user.
+
+## Parse flags
+
+- `--no-auto-commit` → skip the per-item auto-commit step. Useful when you want to review the whole run as one big diff before committing (opposite of the default autopilot behavior). Default: auto-commit is ON for `/raptors:build` — the whole point of the loop is to minimize manual work, and committing per-item is part of that.
+
+State the auto-commit mode in your first message so the user sees which way the loop is running.
+
+## Preconditions
+
+Before the loop starts, run two sanity checks:
+
+1. **Git repo exists.** Run `git rev-parse --is-inside-work-tree` in the project. If it fails, stop and tell the user: "No git repo detected. Re-run `raptors install` (which prompts to init one) or run `git init` manually, then re-run `/raptors:build`." Auto-commits can't work without a repo, and silent no-commit autopilot would be worse than failing fast.
+
+2. **Working tree is clean** (unless `--no-auto-commit`). Run `git status --porcelain`. If it returns anything, pause and ask: "The working tree has uncommitted changes. If I start auto-committing, those changes will get swallowed into the first ticket's commit. Commit or stash them first, then re-run `/raptors:build`. (Or pass `--no-auto-commit` to run without auto-commit and handle the diff manually.)" Do NOT proceed — this is the one failure mode that silently destroys the user's in-progress work, and pausing is cheap.
 
 ## Before you start
 
@@ -38,9 +52,11 @@ Invoke **`/raptors:ship`** with the backlog item's title + file path as the task
 ### Step 3 — Evaluate the result
 
 **A) SHIPPED** — task completed cleanly, all acceptance criteria met.
-- Move on. (The scribe inside ship already flipped the backlog status to `done` and recorded anything worth capturing.)
+- **Auto-commit** (unless `--no-auto-commit`) — see the "Auto-commit" section below for the exact command and message format.
+- Then move on. (The scribe inside ship already flipped the backlog status to `done` and recorded anything worth capturing.)
 
 **A2) SHIPPED-PARTIAL** — build and verification ran, but one or more acceptance criteria couldn't be met (verifier hit `spec-not-met` beyond the retry cap, or a criterion is blocked by missing info).
+- **Auto-commit** (unless `--no-auto-commit`) — the partial progress is still real work and should land as a checkpoint; the `(partial)` suffix in the commit message makes the status obvious in history.
 - The scribe inside ship flipped the ticket to `partial` with the unchecked boxes still open. Treat this like `SHIPPED` — move on. The next pass of the loop will pick the ticket back up if it's still the highest-priority `partial`/`pending` item. If the partial outcome needs a product decision (not just more code work), surface it per outcome F.
 
 **B) Pre-existing bug surfaced during ship** — ship's output notes the debugger fired on an `outside-diff` cause and the fix landed in the same PR.
@@ -70,6 +86,72 @@ Invoke **`/raptors:ship`** with the backlog item's title + file path as the task
   - Good: "To prevent two users from buying the last item at the same time, I can either reject the second purchase instantly (faster) or let both go through and refund one automatically (friendlier). Which feels right for your store?"
 - Wait for the answer. Once answered, resume the loop from the blocked item.
 
+## Auto-commit (per item, after SHIPPED / SHIPPED-PARTIAL)
+
+Unless `--no-auto-commit` was passed, commit the work from the just-shipped item before moving on. Autopilot means autopilot — the whole point is to minimize manual bookkeeping between tickets.
+
+**When to commit:**
+- After outcome **A** (SHIPPED) or **A2** (SHIPPED-PARTIAL) only.
+- **Never** commit on BLOCKED or on any outcome where no files changed (e.g. a no-op ship) — check `git diff --cached --quiet && git diff --quiet` and skip the commit if the tree has nothing to record.
+- **Never** push. Push is still a human decision.
+
+**Command:**
+```
+git add -A
+git commit -m "$(cat <<'MSG'
+<type>: <ticket title> (NNNN)[<partial suffix>]
+
+- <what landed, one line>
+- <what landed, one line>
+- <files touched: short list or "see diff" if many>
+MSG
+)"
+```
+
+**Message format rules — keep commit messages simple, bulleted, easy to read:**
+
+1. **Headline:** `<type>: <ticket title> (NNNN)` on the first line, nothing else.
+   - `<type>` maps from the ticket's `type:` frontmatter → conventional-commit prefix:
+     - `feature` → `feat`
+     - `bug` → `fix`
+     - `debt` → `chore`
+   - `<ticket title>` is the ticket's `title:` frontmatter, lowercased, trimmed.
+   - `(NNNN)` is the backlog ID (4-digit prefix from the filename). This is the traceability hook — anyone reading `git log` can find the ticket file.
+   - If SHIPPED-PARTIAL, append ` (partial)` after the ID — e.g. `feat: centered confirmation modal (0003) (partial)`.
+2. **Blank line, then the body as 2-5 short bullets.** Each bullet is one line, under ~100 characters. Describe *what landed*, not *why* (the ticket file holds the why). No prose paragraphs, no multi-line bullets. If more than 5 bullets would be needed, use 4 bullets plus one line saying `- see diff for full change` — the diff is authoritative anyway.
+3. **No trailing noise.** No sign-off, no "Generated by…" line, no co-author tags, no emoji, no issue cross-refs beyond the `(NNNN)` ID. Keep it scannable.
+
+**Example — SHIPPED:**
+```
+feat: centered confirmation modal (0003)
+
+- Modal.tsx: center via flex, add Cancel/Confirm handlers
+- backdrop click + Escape key close the modal
+- acceptance criteria met: all 6 boxes checked by verifier
+```
+
+**Example — SHIPPED-PARTIAL:**
+```
+fix: cart total rounds wrong on tax (0007) (partial)
+
+- cart/total.ts: round tax to 2dp before sum
+- 2 of 3 criteria met; "handles negative discount" still failing — filed as 0011
+- see diff for full change
+```
+
+**Example — debt:**
+```
+chore: paydown oversized auth middleware (0012)
+
+- extract session helpers to auth/helpers/session.ts
+- auth/middleware.ts drops from 420 to 180 lines
+```
+
+**On commit failure** (pre-commit hook rejects, something unexpected):
+- **Do not retry silently.** Do not `--no-verify`. Pause the loop and surface the hook's error verbatim to the user, with the command that failed. The user resolves it (fix the hook, stash the changes, whatever) and re-runs `/raptors:build` — the loop picks up from the same item (still `pending` / `partial`).
+
+**Record the commit in the run log.** Capture the resulting SHA (`git rev-parse HEAD` after each commit) so the final build log can list `- 0003 → <sha> — feat: centered confirmation modal` for traceability.
+
 ## Token-saving rules (follow these strictly)
 
 - **Don't call `/raptors:fix` as a standalone from inside build** — if a bug surfaces during ship, ship already handles it (debugger + coder + tester + hardener). If you choose to fix a *newly-filed* bug backlog item in this same run, run it through `/raptors:ship` again — ship's hardener gate is what makes the loop learn.
@@ -96,6 +178,7 @@ task: build run — <N> items attempted
 
 ### What we shipped
 - plain-English summary per item, prefixed with type ([feature] / [bug] / [debt]) — one line each
+- include the commit SHA for each item (or "not committed — ran with --no-auto-commit")
 
 ### Bugs we found and filed
 - `.claude/docs/backlogs/NNNN-bug-<slug>.md` (priority) — one-line symptom, discovered while shipping <item>
@@ -131,7 +214,8 @@ task: build run — <N> items attempted
 
 ## Rules
 
-- **No git operations.** The user commits.
+- **Auto-commit per item (the only git operation this command runs).** Default ON — the autopilot loop commits each SHIPPED or SHIPPED-PARTIAL item with a small, bulleted message so history stays scannable and rollbacks are per-ticket. Opt out with `--no-auto-commit`. **Never pushes.** Push is still a human decision.
+- **This is the one exception to the pack's "no git operations" rule.** Agents never commit. The build *command* commits because its stated purpose is autonomy — committing per item is table stakes for that. `/raptors:ship` still doesn't commit (see its final report for a copy-paste commit line).
 - **Never skip a `pending` item silently.** If prioritization pushes something to the back of the queue, that's fine — but every item must get its turn or be explicitly reported as not reached.
 - **Preserve `depends_on:` order** within any priority tier — dependencies trump tier ordering.
 - **Prioritization recomputes each iteration** (step 1) — a high-priority bug filed mid-run can jump ahead of the next queued feature.

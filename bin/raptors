@@ -20,11 +20,17 @@
 #                             the team wants the pack committed. Default is personal:
 #                             install adds .claude/ to the repo's .gitignore so the
 #                             pack stays local unless you opt in to sharing.
+#   --no-git                  (install/link only) Skip the git-init prompt. Use when
+#                             you're scripting installs or will init the repo yourself.
+#   --remote <url>            (install/link only) If initializing a new repo, also set
+#                             'origin' to this URL. Optional — commits work without it.
 #
 # Safety: any existing file that would be overwritten is first backed up to
 # <name>.bak so a repo's own agents/commands are never silently lost.
 # The .gitignore entry is idempotent — re-installing never duplicates the line, and
 # an existing `!.claude/` un-ignore rule is respected (nothing is added).
+# Git init only runs if the target isn't already inside a git repo — existing repos
+# are never touched.
 #
 set -euo pipefail
 
@@ -59,11 +65,72 @@ AGENTS=("strategist" "researcher" "architect" "planner" "designer" "stylist" "co
 # Pack commands live in commands/raptors/ → invoked as /raptors:ship etc.
 COMMANDS=("kickoff" "setup" "status" "ship" "build" "fix" "triage" "backlog" "review" "explore" "onboard" "debt" "audit" "release" "digest" "council" "outsider" "design-review" "pdp-review" "style-explore" "style-spec" "style-review" "copy-review" "polish-review" "seo-review" "integrate" "evaluate" "rca" "handoff" "component")
 
-usage() { sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,33p' "$0" | sed 's/^# \{0,1\}//'; }
 
 DRY_RUN=0
 SHARED=0
+NO_GIT=0
+REMOTE_URL=""
 N_ADD=0; N_OVER=0; N_SKIP=0
+
+# Initialize a git repo in the target if one isn't already present. Opt-out via
+# --no-git. Prompts for confirmation and (optionally) a remote URL unless
+# --remote was passed on the command line. Honors --dry-run (reports intent,
+# changes nothing). Running inside an existing repo is a no-op — we never touch
+# a repo the user already has.
+ensure_git_repo() { # $1=project dir
+  local proj="$1"
+
+  if [ "$NO_GIT" = 1 ]; then
+    echo "  git init skipped    (--no-git)"
+    return
+  fi
+
+  # Already inside a git repo? Don't touch it.
+  if git -C "$proj" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "  git repo detected   (leaving it alone)"
+    return
+  fi
+
+  if [ "$DRY_RUN" = 1 ]; then
+    echo "  git init would run  (fresh repo in $proj; pass --no-git to skip)"
+    [ -n "$REMOTE_URL" ] && echo "  remote would be set  origin → $REMOTE_URL"
+    return
+  fi
+
+  # Interactive prompt: proceed unless the user explicitly declines.
+  # Non-interactive invocations (CI, pipes) default to yes — the point of
+  # install-time git init is that commits always work, scripted or not.
+  local answer="y"
+  if [ -t 0 ]; then
+    printf "  No git repo detected in %s. Initialize one? [Y/n] " "$proj"
+    read -r answer || answer="y"
+    answer="${answer:-y}"
+  fi
+  case "$answer" in
+    n|N|no|No|NO)
+      echo "  git init declined   (commits will not work until you run 'git init' yourself)"
+      return ;;
+  esac
+
+  # If no remote was passed on the command line, give the user one chance to
+  # provide one. Blank input is fine — commits work locally without a remote.
+  if [ -z "$REMOTE_URL" ] && [ -t 0 ]; then
+    printf "  Remote URL to set as 'origin' (optional, press enter to skip): "
+    read -r REMOTE_URL || REMOTE_URL=""
+  fi
+
+  (cd "$proj" && git init -q)
+  echo "  git initialized     fresh repo in $proj"
+
+  if [ -n "$REMOTE_URL" ]; then
+    if (cd "$proj" && git remote add origin "$REMOTE_URL" 2>/dev/null); then
+      echo "  remote set          origin → $REMOTE_URL"
+    else
+      echo "  remote set FAILED   couldn't add origin → $REMOTE_URL (add it manually later)"
+    fi
+  fi
+}
 
 # Add .claude/ to <project>/.gitignore unless SHARED=1. Idempotent — never
 # duplicates the entry; respects an existing `!.claude/` un-ignore rule.
@@ -177,19 +244,23 @@ EOF
   echo ""
   if [ "$DRY_RUN" = 1 ]; then
     echo "Dry run — nothing written. Would overwrite $N_OVER, add $N_ADD file(s)."
-    [ "$N_OVER" -gt 0 ] && echo "Run without --dry-run to proceed (overwritten files are backed up to .bak)."
+    if [ "$N_OVER" -gt 0 ]; then
+      echo "Run without --dry-run to proceed (overwritten files are backed up to .bak)."
+    fi
   else
     echo "Wrote: $N_ADD added, $N_OVER overwritten (backups saved as .bak)."
   fi
 }
 
-# Parse: subcommand, optional --dry-run / --shared anywhere, optional target dir.
+# Parse: subcommand, optional flags (anywhere), optional target dir.
 cmd="${1:-help}"; shift || true
 target=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
     --shared)  SHARED=1;  shift ;;
+    --no-git)  NO_GIT=1;  shift ;;
+    --remote)  REMOTE_URL="${2:-}"; shift 2 ;;
     *) target="$1"; shift ;;
   esac
 done
@@ -200,6 +271,7 @@ case "$cmd" in
   install)
     echo "Releasing the raptors into $target/.claude (copy):"
     copy_kit "$target/.claude" copy
+    ensure_git_repo "$target"
     ensure_gitignore "$target"
     [ "$DRY_RUN" = 1 ] && exit 0
     reg_add "$target"
@@ -207,12 +279,22 @@ case "$cmd" in
       echo ""
       echo "No CLAUDE.md in $target. Give the pack project context:"
       echo "  cp \"$KIT_DIR/templates/CLAUDE.md.template\" \"$target/CLAUDE.md\""; }
+    echo ""
+    echo "Next: open this project in Claude Code and run /raptors:setup"
+    echo "      — detects your stack, tunes permissions, and (on frontend"
+    echo "      projects) offers to wire up Playwright MCP for the verifier."
     ;;
   link)
     echo "Linking the raptors into $target/.claude (symlinks):"
     copy_kit "$target/.claude" link
+    ensure_git_repo "$target"
     ensure_gitignore "$target"
     [ "$DRY_RUN" = 1 ] || reg_add "$target"
+    [ "$DRY_RUN" = 1 ] && exit 0
+    echo ""
+    echo "Next: open this project in Claude Code and run /raptors:setup"
+    echo "      — detects your stack, tunes permissions, and (on frontend"
+    echo "      projects) offers to wire up Playwright MCP for the verifier."
     ;;
   update)
     [ -d "$target/.claude" ] || { echo "No .claude in $target. Run: raptors install"; exit 1; }

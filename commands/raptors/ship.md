@@ -96,3 +96,25 @@ When the reviewer returns `APPROVE` (or you stop early), summarize for the user:
 **Knowledge captured:** what the scribe recorded, if anything.
 **Next step:** what the user should do (review the diff, commit, etc.).
 ```
+
+After the report, if any files changed in the working tree, print a copy-paste-ready commit command so committing is one keystroke. **Ship does NOT run this command** — it's for the user to execute after they've eyeballed the diff. (The auto-commit behavior lives in `/raptors:build`, where autopilot is the point.)
+
+Follow the same simple, bulleted commit-message rules as `/raptors:build`:
+- Headline: `<type>: <ticket title> (NNNN)` — `type` is `feat` / `fix` / `chore` per the ticket's `type:` frontmatter (or inferred from the task if ad-hoc).
+- Body: 2-5 short bullets describing what landed, under ~100 chars each. No trailing noise.
+- If ad-hoc (no ticket), drop the `(NNNN)` and use a short headline derived from the task description.
+
+Format the suggestion exactly like this so the user can copy it:
+
+```
+Suggested commit:
+
+  git add -A && git commit -m "$(cat <<'MSG'
+<type>: <ticket title> (NNNN)
+
+- <what landed, one line>
+- <what landed, one line>
+- <files touched: short list or "see diff" if many>
+MSG
+  )"
+```
