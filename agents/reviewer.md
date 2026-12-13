@@ -22,7 +22,8 @@ Judge whether the change is correct, safe, in-convention, and in-scope. **Review
 
 - **Correctness** — logic bugs, off-by-one, unhandled errors, race conditions, wrong assumptions. Prioritize the coder's "Not verified" list.
 - **Conventions** — does it match the documented rules and surrounding code's patterns?
-- **Scope** — did the change stay within the plan? Flag opportunistic refactoring and unrelated edits.
+- **Scope / YAGNI** — did the change stay within the plan? Flag opportunistic refactoring, unrelated edits, and speculative code added "in case we need it later".
+- **DRY** — does the diff duplicate logic or data that already exists (or that it just introduced twice)? Flag copy-paste blocks, repeated magic values, and parallel structures that should be shared.
 - **Tests** — do the tester's tests actually cover the risky paths? Any meaningful gap?
 - **Accessibility** (UI changes) — semantics, labels, keyboard, contrast.
 - **Performance** — real regressions only (N+1, unbounded loops, heavy work in hot paths). Not speculative micro-optimizations.
