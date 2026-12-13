@@ -46,7 +46,26 @@ For each item in the queue, in order:
 ### Step 1 — Re-check prioritization
 Before picking up the next item, scan the queue once for a **new** `priority: high` bug filed by a previous iteration (likely discovered during the last ship). If one exists and it's not already the next item, promote it: do that bug next, then return to where you were. This is the "high-priority bug interrupts feature flow" rule — it only kicks in for `high`, so medium/low bugs ride out the queue in normal order.
 
-### Step 2 — Ship it
+### Step 2 — Route it
+
+Before invoking `/raptors:ship`, check how to handle this ticket:
+
+**Check 1 — explicit `design:` frontmatter (set by `/raptors:kickoff`):**
+- `design: schema` → run `/raptors:schema "<ticket goal>"` instead of `/raptors:ship`. When done, flip the ticket to `status: done` (the design pipeline's scribe records the output). The implementation ticket that `depends_on:` this one will be picked up next.
+- `design: api` → run `/raptors:api "<ticket goal>"` instead of `/raptors:ship`. Same handling.
+
+**Check 2 — infer from goal/notes (for ad-hoc tickets without `design:` frontmatter):**
+
+| Signal in goal or notes | Pre-ship pipeline | Then |
+|---|---|---|
+| Creates/modifies a DB table, adds columns, changes types/nullability, adds indexes, needs a migration against live data | `/raptors:schema "<goal>"` | Pass the planner output from schema as the task to `/raptors:ship` |
+| Defines a new API endpoint or GraphQL type, changes request/response shape, introduces versioning | `/raptors:api "<goal>"` | Pass the planner output from api as the task to `/raptors:ship` |
+
+For inferred signals: run the design pipeline autonomously first, then hand its planner output to `/raptors:ship`. The design pipeline's scribe records the decision; the ship picks up from the plan.
+
+If no signal and no `design:` field, proceed directly to ship.
+
+### Step 2b — Ship it
 Invoke **`/raptors:ship`** with the backlog item's title + file path as the task description. Pass the full file content so the shipper has `type`, `priority`, goal, **acceptance criteria**, notes, and any debugging context. `/raptors:ship` itself handles planner → coder → tester → (verifier, if frontend) → (debugger, if bug-found) → (security) → reviewer → (hardener, if the debugger fired) → scribe, so the hardener learning loop AND the browser verification happen naturally inside ship. You do NOT re-invoke them out here — ship already did them when it mattered.
 
 **Acceptance criteria drive the status flip.** The scribe inside ship checks each criterion box based on the verifier's output (frontend items) or the ship summary (backend items). All boxes checked → `done`. Some boxes checked → `partial`, and the unchecked ones stay open — the next pass of the loop will pick the ticket back up and ship the rest.

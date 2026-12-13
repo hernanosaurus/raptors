@@ -4,6 +4,7 @@ type: feature          # feature | bug | debt
 priority: medium       # high | medium | low
 title: <one-line task>
 phase: MVP
+# design: schema | api     (set by /raptors:kickoff on design-first tickets — tells /raptors:build to route through /raptors:schema or /raptors:api instead of /raptors:ship)
 # depends_on: [0002, 0005]
 # found_by: tester | reviewer | security-reviewer | debugger | researcher | verifier   # bug/debt only
 # severity: low | medium | high                                                        # bug/debt only

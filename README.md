@@ -52,6 +52,9 @@ not a dozen agents.
 | **evaluator** | Judges real AI outputs against ground truth — scored failure clusters + ranked interventions (baseline, regression, complaint RCA) | No |
 | **support-liaison** | Translates raw customer input (emails, chats, tickets, call notes) into a clean engineering brief — what they said, what they need, the narrowest clarifying question | No |
 | **slopwatch** | Audits a site for AI-generated default patterns across 10 layers (visual, typography, layout, content, component, motion, technical, accessibility, pricing theater, organizational tells) — returns a scored slop report ranked by impact. Invoked by `/raptors:anti-slop` and `/raptors:launch-review` | No |
+| **incident-responder** | First-responder for live production incidents — classifies severity (P0–P3), isolates blast radius, identifies immediate mitigations, and produces a structured brief for the debugger. Invoked by `/raptors:incident` | No |
+| **data-modeler** | Designs schemas, relationships, indexes, and migration strategies before the planner breaks them into steps — normalization, nullability, enums vs. lookup tables, soft-delete, audit trails, zero-downtime migration sequencing. Invoked by `/raptors:schema` | No |
+| **api-designer** | Defines REST or GraphQL API contracts — routes, request/response shapes, error envelopes, versioning, auth, rate limits — before the planner writes implementation steps. Invoked by `/raptors:api` | No |
 
 ## Pipelines (commands)
 
@@ -93,6 +96,9 @@ and autocomplete shows the whole pack.
 | **/raptors:evaluate** `<traces path / feature / capability>` | (researcher) → evaluator → scribe | Scored report of AI performance — failure clusters, ranked interventions, baseline saved to `findings/`. No prompt or code changes |
 | **/raptors:rca** `<incident / logs / customer message>` | debugger → scribe | Customer-readable root-cause analysis (stakeholder 60-sec read + engineering diagnosis) — no fix applied |
 | **/raptors:handoff** `<feature / integration / area>` | researcher → scribe | Customer-facing handoff document (what it does, how to use it, what to watch, when to call) — for go-live sign-off, not for engineers joining the codebase |
+| **/raptors:incident** `<description / logs / alert>` | incident-responder → debugger → scribe → (hardener) | Live-incident pipeline: triage severity (P0–P3), isolate blast radius, identify immediate mitigations, root-cause the failure, produce a customer-readable RCA and an engineering diagnosis, harden against recurrence, and file an incident record. No fix applied — use `/raptors:fix` after stabilizing. |
+| **/raptors:schema** `<change description>` | data-modeler → (architect) → planner → scribe | Design a database schema change before writing any code — tables, columns, indexes, relationships, migration strategy (zero-downtime for live tables). Ends with a decision record and a planner output ready for `/raptors:ship`. |
+| **/raptors:api** `<API description>` | api-designer → (architect) → planner → scribe | Design a REST or GraphQL API contract before writing any handler — endpoints, request/response shapes, auth, error envelope, versioning, rate limits. Ends with a decision record and a planner output ready for `/raptors:ship`. |
 | **/raptors-install** | — | Bootstrap: releases the pack into the current repo (flat, always-available) |
 
 > The bootstrap command is intentionally flat (`/raptors-install`, not `/raptors:install`)
@@ -167,6 +173,57 @@ section — a concrete, checkable checklist (mix of **behavioral**, **measurable
 
 This is the piece that lets you stop eyeballing. The "did we build the right thing"
 question is answered by a checklist you (or the strategist) already wrote.
+
+### Workflows: specialized pipelines
+
+#### C. Live production incident
+
+```
+/raptors:incident "<what broke / paste logs / alert text>"
+```
+
+Use when prod is actively broken. The pipeline:
+1. **incident-responder** classifies severity (P0–P3), isolates blast radius, and lists immediate mitigations for your authorization
+2. **debugger** confirms the root cause
+3. Produces a **stakeholder-readable RCA** (60-second read for non-technical people) + full engineering diagnosis
+4. **hardener** proposes a durable guard if the root cause warrants it
+5. **scribe** files the incident record to `.claude/docs/findings/`
+
+After the pipeline: run `/raptors:fix "<root cause>"` to apply the fix.
+
+> Use `/raptors:rca` instead when the incident is already resolved and you just need the diagnosis + stakeholder write-up without the triage urgency.
+
+#### D. Schema change (before writing any migration)
+
+```
+/raptors:schema "add a soft-deleted orders table with audit trail"
+/raptors:schema "add an index on users.email — table has 2M rows, needs zero-downtime"
+```
+
+Use before writing any migration file. The pipeline:
+1. **data-modeler** designs the schema (tables, columns, indexes, FKs, migration order, zero-downtime strategy)
+2. **architect** reviews if the change is cross-cutting (new patterns, multi-tenancy, ownership changes)
+3. **planner** turns the design into concrete migration steps with exact filenames
+4. **scribe** records the design decision so future devs know *why* the schema is shaped that way
+
+After the pipeline: run `/raptors:ship "<planner output>"` to implement the migration.
+
+#### E. API design (before writing any handler)
+
+```
+/raptors:api "POST /orders endpoint — takes cart items, returns order ID, needs auth"
+/raptors:api "GraphQL mutation for updating a user profile with optimistic locking"
+```
+
+Use before writing any route or handler. The pipeline:
+1. **api-designer** defines the contract (routes, request/response shapes, error envelope, auth, rate limits, versioning)
+2. **architect** reviews if the change crosses service boundaries or introduces a new API pattern
+3. **planner** turns the contract into concrete implementation steps
+4. **scribe** records the contract decision
+
+After the pipeline: run `/raptors:ship "<planner output>"` to implement the contract.
+
+---
 
 ### Workflows: starting a new product vs. continuing an existing one
 
@@ -357,7 +414,7 @@ The pack is tuned for cost as well as quality — important when one `/raptors:s
 
 | Tier | Agents | Why |
 |---|---|---|
-| **Opus** | architect, planner, debugger, reviewer, security-reviewer, critic, reframer, chairman, evaluator | Judgment calls where a weaker model costs you in bad plans / missed bugs / mushy decisions |
+| **Opus** | architect, planner, debugger, reviewer, security-reviewer, critic, reframer, chairman, evaluator, incident-responder, data-modeler, api-designer | Judgment calls where a weaker model costs you in bad plans / missed bugs / mushy decisions |
 | **Sonnet** | coder, tester, verifier, strategist, designer, stylist, copywriter, web-polish, seo, slopwatch, optimist, outsider, operator, integrator, support-liaison | Capable execution at a fraction of Opus cost |
 | **Haiku** | researcher, scribe, release-writer | Read/search/write-docs — mechanical work, no deep reasoning needed |
 

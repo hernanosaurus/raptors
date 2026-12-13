@@ -26,6 +26,31 @@ Read the flags from the arguments (strip them from the task description before p
 
 State which mode you're running in your final report.
 
+## Pre-flight: routing check
+
+Before invoking any agent, read the task description and check whether it implies work that has a dedicated specialist pipeline. These pipelines do design-first work that `/raptors:ship` alone cannot do as well — schema migrations decided wrong are expensive to reverse; API contracts changed after consumers exist cause breaking-change pain.
+
+**Check for these signals:**
+
+| Signal in the task | Recommended pipeline | Why |
+|---|---|---|
+| Creates or modifies a DB table, adds columns, changes types/nullability, adds indexes, changes delete strategy, needs a migration against live data | `/raptors:schema` first | data-modeler designs zero-downtime migration strategy; planner sequences it safely |
+| Defines a new API endpoint or GraphQL type, changes request/response shape, introduces versioning, crosses a team boundary (frontend↔backend, service↔service, public↔third-party) | `/raptors:api` first | api-designer locks the contract before implementation; avoids breaking-change rework |
+
+**If a signal is detected:**
+- **Don't stop the ship.** Surface a one-line recommendation at the top of your response, then proceed normally. The user decides whether to detour.
+- Format: `💡 This task involves [schema change / API contract design]. Consider running /raptors:schema (or /raptors:api) first to get a reviewed design — then pass the planner output here. Continuing with ship as requested.`
+- If the task **only** involves schema design or API design with no other implementation (e.g. "design the orders table schema"), stop and redirect: `This task is purely a design task — run /raptors:schema "<task>" (or /raptors:api) instead. It will produce a plan you can pass to /raptors:ship to implement.`
+
+**Check for incident signals too:**
+
+| Signal | Recommended pipeline |
+|---|---|
+| Describes an active outage, production error, users can't do X right now, urgent/P0/P1 | `/raptors:incident` |
+| Describes a past incident needing a write-up | `/raptors:rca` |
+
+If the task reads like an active incident, stop immediately: `This sounds like an active incident — run /raptors:incident "<description>" instead. It triages severity, identifies mitigations, and produces an RCA. Use /raptors:ship for the fix after the incident is stabilized.`
+
 ## Stages
 
 1. **planner** — produce the implementation plan.
