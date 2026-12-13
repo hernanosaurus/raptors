@@ -99,6 +99,9 @@ and autocomplete shows the whole pack.
 | **/raptors:incident** `<description / logs / alert>` | incident-responder → debugger → scribe → (hardener) | Live-incident pipeline: triage severity (P0–P3), isolate blast radius, identify immediate mitigations, root-cause the failure, produce a customer-readable RCA and an engineering diagnosis, harden against recurrence, and file an incident record. No fix applied — use `/raptors:fix` after stabilizing. |
 | **/raptors:schema** `<change description>` | data-modeler → (architect) → planner → scribe | Design a database schema change before writing any code — tables, columns, indexes, relationships, migration strategy (zero-downtime for live tables). Ends with a decision record and a planner output ready for `/raptors:ship`. |
 | **/raptors:api** `<API description>` | api-designer → (architect) → planner → scribe | Design a REST or GraphQL API contract before writing any handler — endpoints, request/response shapes, auth, error envelope, versioning, rate limits. Ends with a decision record and a planner output ready for `/raptors:ship`. |
+| **/raptors:support** `<customer message / ticket / email>` | support-liaison → (/raptors:fix or /raptors:rca) → scribe | Translate raw customer input into a clean engineering brief before routing to fix or rca. Use when the starting material is an angry email or confusing ticket, not a structured bug report. |
+| **/raptors:design** `<feature description>` `[--no-style]` `[--no-polish]` | stylist (explore + spec) → designer → web-polish | Full UI design pipeline before writing any code — visual direction (style card), full UX spec (every state, interaction, copy, accessibility), and production-readiness check. The one pause: human picks the style combination before the spec is locked. |
+| **/raptors:cleanup** `[--sync]` `[--dry-run]` | — (maintenance) | Clean up the installed pack — removes `.bak` files left by overwrites, identifies outdated pack files, optionally re-syncs to the latest version (`--sync`). Always previews before changing anything. Safe to run anytime. |
 | **/raptors-install** | — | Bootstrap: releases the pack into the current repo (flat, always-available) |
 
 > The bootstrap command is intentionally flat (`/raptors-install`, not `/raptors:install`)
@@ -288,8 +291,11 @@ The pack is built for a project you live with, not just a one-off task:
 
 - **Set up:** `/raptors:setup` once per repo to tune permissions (`settings.json`), wire external tools (`.mcp.json`), and ensure `CLAUDE.md` exists.
 - **Start:** `/raptors:kickoff` for a from-scratch app (scaffold + first `CLAUDE.md` + backlog), or `/raptors:onboard` a cold existing repo → warm `CLAUDE.md` for everyone after you. Track progress anytime with `/raptors:status`.
+- **Design first (when it matters):** `/raptors:design` for UI-heavy work (style → spec → polish before the coder starts); `/raptors:schema` before any DB migration; `/raptors:api` before new endpoints that cross team boundaries.
 - **Build:** `/raptors:triage` to scope → `/raptors:ship` to build (the scribe captures what's learned each time), or `/raptors:build` to autopilot the entire backlog — features, bugs, and debt share one queue (`.claude/docs/backlogs/`, filename `NNNN-<type>-<slug>.md`), high-priority bugs interrupt the feature flow, and the hardener learns from every fix so the same bug can't silently return.
-- **Maintain:** `/raptors:fix` bugs with reproduction-first discipline; `/raptors:debt` to audit and file debt tickets into the same backlog; `/raptors:audit` to keep deps/security healthy.
+- **Maintain:** `/raptors:fix` bugs with reproduction-first discipline; `/raptors:debt` to audit and file debt tickets; `/raptors:audit` to keep deps/security healthy; `/raptors:cleanup` to remove `.bak` files and sync outdated pack files.
+- **Customer issues:** `/raptors:support` to translate a messy customer message into an engineering brief before routing to `/raptors:fix` or `/raptors:rca`.
+- **Incidents:** `/raptors:incident` when prod is on fire (triage → root cause → RCA → harden); `/raptors:rca` for post-incident write-ups.
 - **Deliver:** `/raptors:review` before merge; `/raptors:release` for PR text and changelogs.
 
 The thread that makes it compound: **the scribe writes down what the team learns**, so month 6 isn't day-one for the 180th time.

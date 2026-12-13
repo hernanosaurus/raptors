@@ -35,7 +35,12 @@ target project's `CLAUDE.md` instead (or `templates/CLAUDE.md.template`).
 
 - **Model tiering** (cost): Opus = architect, planner, debugger, reviewer, security-reviewer, critic, reframer, chairman, evaluator, incident-responder, data-modeler, api-designer · Sonnet = coder, tester, verifier, strategist, designer, stylist, copywriter, web-polish, seo, hardener, slopwatch, optimist, outsider, operator, integrator, support-liaison · Haiku = researcher, scribe, release-writer. Put the cheapest model that does the job in each agent's `model:` frontmatter.
 - **Agent frontmatter:** `name`, `description`, `tools`, `model`. Keep `description` precise — it's how the orchestrator picks the agent.
-- **Escalation contract:** agents return a clear status (`needs-clarification` / `plan-is-wrong` / `bug-found` / etc.) instead of guessing. Preserve this when editing.
+- **Escalation contract:** agents return a clear status instead of guessing. Preserve this when editing. Standard codes:
+  - `needs-clarification` — agent has a question only the user can answer (product/UX fork, missing requirement). The pipeline stops and asks the user.
+  - `needs-more-context` — agent needs more *information* (logs, artifacts, customer reply) before it can proceed. Used by support-liaison and incident-responder when the input is too thin.
+  - `plan-is-wrong` — coder signals the plan has an error it cannot resolve; sent back to the planner.
+  - `bug-found` — tester or verifier signals a failure; triggers the debugger gate.
+  - `cannot-decide` — chairman/council only; a genuinely missing fact blocks the verdict. Must name the specific fact needed — not a soft "hard call".
 - **Output formats** are part of the contract — the next stage consumes them. Don't change an agent's output shape without checking who reads it.
 - **Cross-references** between commands use the namespaced form (`/raptors:ship`, not `/ship`).
 
