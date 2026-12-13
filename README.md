@@ -55,6 +55,7 @@ not a dozen agents.
 | **incident-responder** | First-responder for live production incidents — classifies severity (P0–P3), isolates blast radius, identifies immediate mitigations, and produces a structured brief for the debugger. Invoked by `/raptors:incident` | No |
 | **data-modeler** | Designs schemas, relationships, indexes, and migration strategies before the planner breaks them into steps — normalization, nullability, enums vs. lookup tables, soft-delete, audit trails, zero-downtime migration sequencing. Invoked by `/raptors:schema` | No |
 | **api-designer** | Defines REST or GraphQL API contracts — routes, request/response shapes, error envelopes, versioning, auth, rate limits — before the planner writes implementation steps. Invoked by `/raptors:api` | No |
+| **run-watcher** | Reads structured build/factory run logs and surfaces recurring patterns — which agents keep failing, which interventions repeat, what classes of work keep stalling. Used by `/raptors:watch` and `/raptors:factory` to feed the learn loop. | No |
 
 ## Pipelines (commands)
 
@@ -102,6 +103,9 @@ and autocomplete shows the whole pack.
 | **/raptors:support** `<customer message / ticket / email>` | support-liaison → (/raptors:fix or /raptors:rca) → scribe | Translate raw customer input into a clean engineering brief before routing to fix or rca. Use when the starting material is an angry email or confusing ticket, not a structured bug report. |
 | **/raptors:design** `<feature description>` `[--no-style]` `[--no-polish]` | stylist (explore + spec) → designer → web-polish | Full UI design pipeline before writing any code — visual direction (style card), full UX spec (every state, interaction, copy, accessibility), and production-readiness check. The one pause: human picks the style combination before the spec is locked. |
 | **/raptors:cleanup** `[--sync]` `[--dry-run]` | — (maintenance) | Clean up the installed pack — removes `.bak` files left by overwrites, identifies outdated pack files, optionally re-syncs to the latest version (`--sync`). Always previews before changing anything. Safe to run anytime. |
+| **/raptors:watch** `[--history]` `[--since YYYY-MM-DD]` | run-watcher | Read the last build/factory run, surface recurring patterns (interventions, agent overrides, stalled tickets), and append a structured watch summary to the run log. Run after any `/raptors:build` or `/raptors:factory` to close the observe loop. |
+| **/raptors:learn** `<intervention>` | (researcher) → scribe | Turn a manual intervention — a correction you just made, or a pattern from `/raptors:watch` — into a minimal rule change in the agent or command that caused the gap. Proposes the patch; you approve before anything changes. One intervention, one rule. |
+| **/raptors:factory** `[--no-auto-commit]` `[--no-learn]` `[--dry-run]` | loop → `/raptors:build` → `/raptors:watch` → `/raptors:learn` per pattern → loop | The full autonomous factory: works the backlog end-to-end, watches each run, encodes interventions into rules, and loops until the board is clear. The difference from `/raptors:build`: factory closes the feedback loop — every run is watched, every repeated intervention is flagged for `/raptors:learn`, and the system gets smarter each cycle. |
 | **/raptors-install** | — | Bootstrap: releases the pack into the current repo (flat, always-available) |
 
 > The bootstrap command is intentionally flat (`/raptors-install`, not `/raptors:install`)
@@ -226,6 +230,33 @@ Use before writing any route or handler. The pipeline:
 
 After the pipeline: run `/raptors:ship "<planner output>"` to implement the contract.
 
+#### F. The factory loop (self-improving autopilot)
+
+```
+/raptors:factory            # full loop: build → watch → learn → build again → …
+/raptors:factory --dry-run  # preview the queue and estimated cycle count first
+/raptors:factory --no-learn # run the full backlog fast, defer rule-encoding to later
+```
+
+Use when you want the system to work the backlog end-to-end *and* improve itself from each run. The four steps the factory closes:
+
+1. **Build** — `/raptors:build` works the full backlog in priority order (features, bugs, debt)
+2. **Watch** — `/raptors:watch` reads the run log and surfaces recurring patterns (which agents keep failing, which interventions repeat, what tickets keep stalling)
+3. **Learn** — `/raptors:learn` turns each pattern into a minimal rule change — one sentence added to the agent or command that caused the gap. You review and approve before anything changes
+4. **Loop** — back to step 1 with a smarter system
+
+The difference between `/raptors:build` and `/raptors:factory`:
+- **`/raptors:build`** works the backlog once, stops when empty.
+- **`/raptors:factory`** works the backlog, watches the run, proposes rule improvements, and loops — stopping only when the board is clear AND no learn candidates remain, or a genuine blocker surfaces.
+
+You can also run the steps individually:
+```
+/raptors:build              # work the backlog once
+/raptors:watch              # observe what just ran and surface patterns
+/raptors:watch --history    # pattern-match across all past runs
+/raptors:learn "<pattern>"  # encode a specific intervention as a rule
+```
+
 ---
 
 ### Workflows: starting a new product vs. continuing an existing one
@@ -293,6 +324,7 @@ The pack is built for a project you live with, not just a one-off task:
 - **Start:** `/raptors:kickoff` for a from-scratch app (scaffold + first `CLAUDE.md` + backlog), or `/raptors:onboard` a cold existing repo → warm `CLAUDE.md` for everyone after you. Track progress anytime with `/raptors:status`.
 - **Design first (when it matters):** `/raptors:design` for UI-heavy work (style → spec → polish before the coder starts); `/raptors:schema` before any DB migration; `/raptors:api` before new endpoints that cross team boundaries.
 - **Build:** `/raptors:triage` to scope → `/raptors:ship` to build (the scribe captures what's learned each time), or `/raptors:build` to autopilot the entire backlog — features, bugs, and debt share one queue (`.claude/docs/backlogs/`, filename `NNNN-<type>-<slug>.md`), high-priority bugs interrupt the feature flow, and the hardener learns from every fix so the same bug can't silently return.
+- **Factory mode:** once you have a few build runs under your belt, switch to `/raptors:factory` — it closes the full loop: build → `/raptors:watch` (surface patterns) → `/raptors:learn` (encode each repeated intervention as a rule) → build again. Each cycle the system gets smarter; each correction you make gets encoded so you never make the same correction twice.
 - **Maintain:** `/raptors:fix` bugs with reproduction-first discipline; `/raptors:debt` to audit and file debt tickets; `/raptors:audit` to keep deps/security healthy; `/raptors:cleanup` to remove `.bak` files and sync outdated pack files.
 - **Customer issues:** `/raptors:support` to translate a messy customer message into an engineering brief before routing to `/raptors:fix` or `/raptors:rca`.
 - **Incidents:** `/raptors:incident` when prod is on fire (triage → root cause → RCA → harden); `/raptors:rca` for post-incident write-ups.
@@ -422,7 +454,7 @@ The pack is tuned for cost as well as quality — important when one `/raptors:s
 |---|---|---|
 | **Opus** | architect, planner, debugger, reviewer, security-reviewer, critic, reframer, chairman, evaluator, incident-responder, data-modeler, api-designer | Judgment calls where a weaker model costs you in bad plans / missed bugs / mushy decisions |
 | **Sonnet** | coder, tester, verifier, strategist, designer, stylist, copywriter, web-polish, seo, slopwatch, optimist, outsider, operator, integrator, support-liaison | Capable execution at a fraction of Opus cost |
-| **Haiku** | researcher, scribe, release-writer | Read/search/write-docs — mechanical work, no deep reasoning needed |
+| **Haiku** | researcher, scribe, release-writer, run-watcher | Read/search/write-docs — mechanical work, no deep reasoning needed |
 
 This keeps the expensive reasoning on Opus while the grunt work runs cheap. Adjust any agent's `model:` frontmatter to taste.
 
