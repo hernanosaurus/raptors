@@ -334,6 +334,55 @@ The thread that makes it compound: **the scribe writes down what the team learns
 
 ---
 
+### The daily rhythm
+
+Once the pack is installed and the backlog has tickets, your daily session is three commands:
+
+```
+/raptors:factory        ← this IS the work session (ships, commits, loops)
+/raptors:watch          ← reads the run: what patterns emerged?
+/raptors:learn "..."    ← encode the top pattern as a rule (30 seconds)
+```
+
+**The factory is the work** — you're not running it to prepare and then going off to code. It plans, codes, tests, reviews, and commits. You supervise: answer the blockers it surfaces (product decisions, ambiguous requirements), approve the rule changes `/raptors:learn` proposes.
+
+The compounding effect:
+- **Day 1:** factory pauses 8 times asking you things
+- **Day 3:** you've encoded 4 of those as rules — now it pauses 4 times
+- **Day 7:** 2 pauses
+- **Day 14:** the factory runs clean most days, interrupted only by genuine product decisions
+
+---
+
+### Where records are kept
+
+Everything the factory produces lives in `.claude/docs/` inside the target project:
+
+```
+.claude/docs/
+├── backlogs/
+│   ├── NNNN-feature-<slug>.md   tickets filed by kickoff, backlog, or you
+│   ├── NNNN-bug-<slug>.md       bugs discovered mid-run (auto-filed)
+│   └── NNNN-debt-<slug>.md      debt noticed mid-run or from /raptors:debt
+├── notes/
+│   └── NNNN-factory-run.md      the main run log — one file, each cycle appended
+│                                 plain language, readable by anyone
+├── decisions/
+│   └── NNNN-<slug>.md           autonomous decisions made during runs
+│                                 (why the factory chose X over Y)
+└── findings/
+    └── NNNN-incident-<slug>.md  incident records from /raptors:incident
+```
+
+**How to read it:**
+- `/raptors:status` — quick view: what's shipped, in flight, and next
+- `/raptors:watch --history` — pattern analysis across all past runs
+- Read `.claude/docs/notes/NNNN-factory-run.md` directly — it's plain language
+
+Over time this becomes a full project diary: every cycle logged, every decision recorded, every rule learned. When you come back after a week away, `/raptors:status` tells you exactly where you left off.
+
+---
+
 ## Setup on a new machine (clone + bootstrap)
 
 ```bash
