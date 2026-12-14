@@ -1,5 +1,5 @@
 ---
-description: Run a feature/bug task through the full team pipeline — planner → coder → tester → (verifier, frontend only) → (api-verifier, backend only) → reviewer — with autonomous handoff between stages. Defaults to verify-only (no tests written); pass --test to author automated tests. Pass --no-browser to skip the browser verifier even on frontend tasks.
+description: Run a feature/bug task through the full team pipeline — (architect?) → planner → (designer, new UI only) → coder → tester → (verifier, frontend only) → (api-verifier, backend only) → (security?) → reviewer → (hardener?) → scribe — with autonomous handoff between stages. Defaults to verify-only (no tests written); pass --test to author automated tests. Pass --no-browser to skip the browser verifier on frontend tasks.
 argument-hint: <task description or backlog ID> [--verify | --test] [--no-browser]
 ---
 
@@ -99,9 +99,26 @@ If the task reads like an active incident, stop immediately: `This sounds like a
 
 ## Optional stages
 
-- For a **cross-cutting / structural** task (spans many subsystems, data-model changes, new patterns), insert the **architect** before the planner to decide the structure and phasing.
-- If the task is clearly **frontend/UI-heavy**, insert the **designer** between planner and coder, and pass its spec to the coder.
-- If the planner needs deep codebase recon, it may delegate to the **researcher**.
+These fire automatically based on what the task is — not on a judgment call. Check each condition before stage 1.
+
+**architect** (before planner) — invoke when the task:
+- spans multiple subsystems or services, OR
+- introduces a new pattern that will repeat (new auth flow, new data-access layer, new event system), OR
+- involves data-model changes that touch more than one domain.
+Skip for single-file changes, UI tweaks, bug fixes scoped to one module.
+
+**designer** (between planner and coder) — invoke when ALL of the following are true:
+1. The task will touch UI files (`**/*.{tsx,jsx,vue,svelte,astro,html}`, or files under `components/`, `pages/`, `app/`, `views/`, `src/ui/`)
+2. The task is a **new screen, new component, or significant visual redesign** — not a copy tweak, minor layout fix, or state/logic change behind existing UI
+3. No design spec was already produced for this task (i.e. `/raptors:design` was not run beforehand — check whether the task references a design output or has a Style Card attached)
+
+If all three are true: invoke the **designer** in spec mode, pass it the task description and the planner's output, then hand the designer's spec to the coder.
+
+If a design spec already exists (from `/raptors:design`): skip the designer — pass the existing spec directly to the coder.
+
+If the task only touches logic/state/data with no visual change (e.g. "add a loading state to the cart hook"): skip the designer.
+
+**researcher** (delegated from planner, not a separate stage) — the planner may invoke the researcher itself when it needs deep codebase recon before it can produce a solid plan. This is not orchestrated from ship — if it happens, the planner handles it internally.
 
 ## Rules
 
