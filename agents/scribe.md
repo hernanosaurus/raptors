@@ -21,8 +21,11 @@ All scribe-owned material lives under `.claude/docs/` so the human has **one dir
 ├── findings/    NNNN_<slug>.md                       durable findings from /raptors:explore (and incident RCAs from /raptors:rca)
 ├── backlogs/    NNNN-<type>-<slug>.md                every buildable ticket — features, bugs, debt — with lifecycle status
 ├── handoffs/    NNNN_<slug>.md                       customer-facing handoff docs from /raptors:handoff (with lifecycle status)
-└── decisions/   NNNN_<slug>.md                       architectural decision records
+├── decisions/   NNNN_<slug>.md                       architectural decision records
+└── samples/     filled-in reference examples of every shelf above (fictional project — read-only reference)
 ```
+
+**Samples shelf.** `.claude/docs/samples/` contains one filled-in example of each type of file you write (notes, finding, three backlog types, handoff, decision). They use a fictional project so they can't be confused with real content. When you're uncertain about shape, tone, or level of detail for a given file type, open the matching sample as a reference — it's faster than re-reading a template. Never write into `samples/`; never read it during state detection (it's a reference library, not live content).
 
 **One queue, three types.** Features, bugs, and tech debt all live in `backlogs/`. The `type:` field in frontmatter AND the filename (`NNNN-<type>-<slug>.md`) distinguish them, so you can see at a glance what kind of work is pending without opening every file. (`type:` values: `feature`, `bug`, `debt`.) There is no separate `tech_debt/` shelf anymore.
 

@@ -219,7 +219,8 @@ copy_kit() { # $1=dest .claude dir, $2=copy|link
              "$dest/docs/findings" \
              "$dest/docs/backlogs" \
              "$dest/docs/handoffs" \
-             "$dest/docs/decisions"
+             "$dest/docs/decisions" \
+             "$dest/docs/samples"
     if [ ! -e "$dest/docs/README.md" ]; then
       cat > "$dest/docs/README.md" <<'EOF'
 # .claude/docs/
@@ -233,12 +234,22 @@ Layout:
 - `backlogs/`  — every buildable ticket (features, bugs, debt) in one queue, filename `NNNN-<type>-<slug>.md` with `type:` and `priority:` in frontmatter (with lifecycle status)
 - `handoffs/`  — customer-facing handoff docs from `/raptors:handoff` (with lifecycle status)
 - `decisions/` — architectural decision records (ADRs)
+- `samples/`   — filled-in reference examples of each of the above (fictional project), so agents can see expected shape, tone, and detail at a glance. Safe to delete.
 
 Lifecycle status (in file frontmatter): `pending | in_progress | partial | done`.
 
 Run `/raptors:digest` to fold anything worth keeping into `CLAUDE.md` /
 `README.md` at the repo root, after human review.
 EOF
+    fi
+    # Seed the samples shelf (reference examples). Kept in a sibling folder, not
+    # inside the live shelves, so state-detection globs (e.g. /raptors:start checking
+    # `backlogs/*.md`) don't trip on fresh installs.
+    if [ -d "$KIT_DIR/templates/samples" ]; then
+      for f in "$KIT_DIR"/templates/samples/*.md; do
+        [ -e "$f" ] || continue
+        [ -e "$dest/docs/samples/$(basename "$f")" ] || cp "$f" "$dest/docs/samples/$(basename "$f")"
+      done
     fi
   fi
 
