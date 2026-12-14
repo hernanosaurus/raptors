@@ -109,14 +109,14 @@ Skip for single-file changes, UI tweaks, bug fixes scoped to one module.
 
 **designer** (between planner and coder) — invoke when ALL of the following are true:
 1. The task will touch UI files (`**/*.{tsx,jsx,vue,svelte,astro,html}`, or files under `components/`, `pages/`, `app/`, `views/`, `src/ui/`)
-2. The task is a **new screen, new component, or significant visual redesign** — not a copy tweak, minor layout fix, or state/logic change behind existing UI
+2. The task involves ANY of: new screen, new component, significant visual redesign, adding/changing interactive states (hover/press/focus/loading/error), changing layout or spacing meaningfully, changing motion or transitions — NOT a pure logic/data change behind existing unchanged UI
 3. No design spec was already produced for this task (i.e. `/raptors:design` was not run beforehand — check whether the task references a design output or has a Style Card attached)
 
 If all three are true: invoke the **designer** in spec mode, pass it the task description and the planner's output, then hand the designer's spec to the coder.
 
 If a design spec already exists (from `/raptors:design`): skip the designer — pass the existing spec directly to the coder.
 
-If the task only touches logic/state/data with no visual change (e.g. "add a loading state to the cart hook"): skip the designer.
+If the task only touches logic/state/data with zero visual change (e.g. "fix the debounce on the search hook", "add pagination to the API call behind an existing list"): skip the designer.
 
 **researcher** (delegated from planner, not a separate stage) — the planner may invoke the researcher itself when it needs deep codebase recon before it can produce a solid plan. This is not orchestrated from ship — if it happens, the planner handles it internally.
 
