@@ -62,7 +62,7 @@ AGENTS=("strategist" "researcher" "architect" "planner" "designer" "stylist" "co
         "tester" "verifier" "reviewer" "debugger" "hardener" "security-reviewer" "scribe" "release-writer" \
         "critic" "reframer" "optimist" "outsider" "operator" "chairman" \
         "integrator" "evaluator" "support-liaison" "slopwatch" \
-        "incident-responder" "data-modeler" "api-designer" "run-watcher")
+        "incident-responder" "data-modeler" "api-designer" "run-watcher" "api-verifier")
 # Pack commands live in commands/raptors/ → invoked as /raptors:ship etc.
 COMMANDS=("kickoff" "setup" "status" "ship" "build" "fix" "triage" "backlog" "review" "explore" "onboard" "debt" "audit" "release" "digest" "council" "outsider" "design-review" "pdp-review" "style-explore" "style-spec" "style-review" "copy-review" "polish-review" "seo-review" "integrate" "evaluate" "rca" "handoff" "component" "anti-slop" "launch-review" "incident" "schema" "api" "support" "design" "cleanup" "watch" "learn" "factory")
 

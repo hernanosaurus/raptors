@@ -56,6 +56,7 @@ not a dozen agents.
 | **data-modeler** | Designs schemas, relationships, indexes, and migration strategies before the planner breaks them into steps — normalization, nullability, enums vs. lookup tables, soft-delete, audit trails, zero-downtime migration sequencing. Invoked by `/raptors:schema` | No |
 | **api-designer** | Defines REST or GraphQL API contracts — routes, request/response shapes, error envelopes, versioning, auth, rate limits — before the planner writes implementation steps. Invoked by `/raptors:api` | No |
 | **run-watcher** | Reads structured build/factory run logs and surfaces recurring patterns — which agents keep failing, which interventions repeat, what classes of work keep stalling. Used by `/raptors:watch` and `/raptors:factory` to feed the learn loop. | No |
+| **api-verifier** | Confirms a backend API change actually behaves as specified — hits live endpoints with `curl`, checks status codes, response shapes, error envelopes, auth enforcement, and edge cases from the acceptance criteria. Fires inside `/raptors:ship` when the diff touches route/handler/controller files or the ticket has `design: api` frontmatter. The backend counterpart to the frontend verifier. | No |
 
 ## Pipelines (commands)
 
@@ -81,7 +82,7 @@ and autocomplete shows the whole pack.
 | **/raptors:kickoff** `<idea>` | strategist → architect → coder → tester → scribe | A scaffolded, runnable project + first CLAUDE.md + backlog (from scratch) |
 | **/raptors:setup** `[mcp]` | — (config helper) | Tuned settings.json, asks whether to wire up Playwright MCP so the verifier can browser-check frontend tasks, optional .mcp.json for other external tools, ensures CLAUDE.md — run once per repo |
 | **/raptors:status** | — (read-only) | What's shipped / in flight / next, from the backlog |
-| **/raptors:ship** `<task>` `[--verify\|--test]` `[--no-browser]` | (architect) → planner → (designer) → coder → tester (bug-found loop invokes debugger if cause is outside-diff / unclear / second iteration) → **(verifier, only if frontend paths touched)** → (security) → reviewer → (hardener, only if debugger fired) → scribe | Working, verified, reviewed change + captured knowledge. Frontend tasks additionally get **browser verification**: the verifier walks the ticket's Acceptance criteria (checked for real in a Chromium window — centered things measured, clicks exercised, states screenshotted) and hands the coder a precise list of what's missing. Mid-ship bugs get root-caused and, if a durable guard fits, a lint rule lands in the same PR. |
+| **/raptors:ship** `<task>` `[--verify\|--test]` `[--no-browser]` | (architect) → planner → (designer) → coder → tester (bug-found loop invokes debugger if cause is outside-diff / unclear / second iteration) → **(verifier, only if frontend paths touched)** → **(api-verifier, only if backend paths touched)** → (security) → reviewer → (hardener, only if debugger fired) → scribe | Working, verified, reviewed change + captured knowledge. Frontend tasks get **browser verification** (verifier walks Acceptance criteria in a real Chromium window). Backend API tasks get **endpoint verification** (api-verifier hits the live server with `curl`, checks status codes, response shapes, auth enforcement, and error envelopes). Mid-ship bugs get root-caused and, if a durable guard fits, a lint rule lands in the same PR. |
 | **/raptors:build** `[--no-auto-commit]` | loop → `/raptors:ship` per queue item (features + bugs + debt in `.claude/docs/backlogs/`, `priority: high` bugs interrupt the feature flow) → bugs/debt discovered mid-ship get filed back to the queue → auto-commit per shipped item | Autopilot: works the whole backlog — ships features, fixes bugs, pays down debt — in priority order. The hardener fires inside ship so the loop stops re-introducing the same class of bug. The verifier fires inside ship on frontend items so the loop actually confirms the UI matches the ticket's Acceptance criteria. **Auto-commits each shipped item** (`feat: …`, `fix: …`, `chore: …`) with a short bulleted message so history stays clean and rollbacks are per-ticket — never pushes, that's still your call. Opt out with `--no-auto-commit`. Pauses only on real blockers. |
 | **/raptors:fix** `<bug>` `[--verify\|--test]` | debugger → planner → coder → tester → (security) → reviewer → (hardener) → scribe | Root-caused, verified fix + durable guard (lint rule or test recommendation) + lesson recorded |
 | **/raptors:triage** `<idea>` | strategist → planner | A ready-to-ship scoped task (no code) |
@@ -123,23 +124,13 @@ and autocomplete shows the whole pack.
 > raw queries). Routine changes skip it and pay no extra tokens. For a full, deliberate
 > sweep, run `/raptors:audit` on a cadence (before releases, after dependency bumps).
 
-> **Browser verification is intent-driven and conditional.** The `verifier` stage inside
-> `/raptors:ship` (and therefore inside `/raptors:build`) only fires when the diff touches
-> frontend paths. It reads the ticket's `## Acceptance criteria` checklist and walks each
-> item in a real browser: measurable items (centered? right size? right column count?) get
-> read off the DOM; behavioral items get clicked and asserted; visual-judgment items get
-> screenshotted and handed to the designer or web-polish for a verdict. It hands the coder
-> a precise list of which criteria are met and which aren't — no more "it compiled, ship it"
-> when the modal is off-center.
+> **Verification is intent-driven, conditional, and symmetric.** Two verifiers run inside `/raptors:ship` (and therefore inside `/raptors:build`) — each fires only when relevant:
 >
-> **Wiring it up is a one-time per-project step** — `/raptors:setup` detects whether the
-> stack is frontend-ish and asks whether to install **Playwright MCP** (`claude mcp add
-> playwright npx @playwright/mcp@latest` + a one-time ~150MB Chromium download the first
-> time you use it). On backend-only projects the prompt is skipped entirely. If no browser
-> MCP is wired up (declined, or installed later), the verifier stage reports `blocked` and
-> the ship continues without browser checks — graceful degradation, not failure. Add
-> `--no-browser` to any single ship to skip verification on frontend tasks (emergency
-> hotfixes).
+> **Frontend verifier** — fires when the diff touches frontend paths. Reads the ticket's `## Acceptance criteria` and walks each item in a real browser: measurable items (centered? right size? right column count?) get read off the DOM; behavioral items get clicked and asserted; visual-judgment items get screenshotted and handed to the designer or web-polish for a verdict. Hands the coder a precise list of what's missing. Requires **Playwright MCP** — `/raptors:setup` wires it up once per project. If not configured, degrades gracefully (ship continues without browser checks). Add `--no-browser` to skip on a single run.
+>
+> **API verifier** — fires when the diff touches backend route/handler/controller files, or the ticket has `design: api` frontmatter. Hits the live server with `curl`, checks: status codes match the contract, response shapes are correct, error envelopes are well-formed, auth actually blocks unauthenticated requests, and edge cases from the criteria behave as specified. No browser MCP needed — just `curl` and a running server. If the server won't start or test credentials aren't discoverable, degrades gracefully.
+>
+> Both verifiers share the same cause-locality contract with the debugger (`inside-diff | outside-diff | unclear`) and the same loop cap (2 iterations max before escalating).
 
 ### Commits: manual on /raptors:ship, automatic on /raptors:build
 
@@ -502,7 +493,7 @@ The pack is tuned for cost as well as quality — important when one `/raptors:s
 | Tier | Agents | Why |
 |---|---|---|
 | **Opus** | architect, planner, debugger, reviewer, security-reviewer, critic, reframer, chairman, evaluator, incident-responder, data-modeler, api-designer | Judgment calls where a weaker model costs you in bad plans / missed bugs / mushy decisions |
-| **Sonnet** | coder, tester, verifier, strategist, designer, stylist, copywriter, web-polish, seo, slopwatch, optimist, outsider, operator, integrator, support-liaison | Capable execution at a fraction of Opus cost |
+| **Sonnet** | coder, tester, verifier, api-verifier, strategist, designer, stylist, copywriter, web-polish, seo, slopwatch, optimist, outsider, operator, integrator, support-liaison | Capable execution at a fraction of Opus cost |
 | **Haiku** | researcher, scribe, release-writer, run-watcher | Read/search/write-docs — mechanical work, no deep reasoning needed |
 
 This keeps the expensive reasoning on Opus while the grunt work runs cheap. Adjust any agent's `model:` frontmatter to taste.

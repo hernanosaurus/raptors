@@ -1,5 +1,5 @@
 ---
-description: Run a feature/bug task through the full team pipeline — planner → coder → tester → (verifier, frontend only) → reviewer — with autonomous handoff between stages. Defaults to verify-only (no tests written); pass --test to author automated tests. Pass --no-browser to skip the browser verifier even on frontend tasks.
+description: Run a feature/bug task through the full team pipeline — planner → coder → tester → (verifier, frontend only) → (api-verifier, backend only) → reviewer — with autonomous handoff between stages. Defaults to verify-only (no tests written); pass --test to author automated tests. Pass --no-browser to skip the browser verifier even on frontend tasks.
 argument-hint: <task description or backlog ID> [--verify | --test] [--no-browser]
 ---
 
@@ -73,6 +73,14 @@ If the task reads like an active incident, stop immediately: `This sounds like a
    - Then re-run the **tester** and the **verifier**. Loop at most twice total.
    - `blocked` (no browser MCP configured, dev server won't start, etc.) → **do not fail the ship**. Note the reason in the final report and continue — the verifier is an enhancement, not a gate. The user may not have the MCP wired up yet, and backend-focused projects don't need it.
    - **Visual-judgment items** the verifier flagged as low-severity (not criteria failures, just design/polish observations) → surface in the final report; do not block ship.
+3.6. **api-verifier** (CONDITIONAL — only if backend paths touched). Inspect the coder's changed-files list; if ≥1 file matches a backend path pattern (files under `routes/`, `controllers/`, `handlers/`, `api/`, `pages/api/`, `app/api/`, `src/api/`, or named `*.route.*`, `*.controller.*`, `*.handler.*`, `*.resolver.*`) OR the ticket has `design: api` frontmatter, invoke the **api-verifier**. Hand it the acceptance criteria, the task description, the api-designer contract if one ran, and the coder's summary (including server start command and base URL if known).
+   - `green` → every criterion met. Continue to step 4.
+   - `spec-not-met` → one or more criteria failed. Gate on cause locality the same way as the tester and frontend verifier:
+     - **First iteration AND `inside-diff`** → send the failing items to the **coder** with the api-verifier's curl output.
+     - **First iteration AND (`outside-diff` OR `unclear`)** → invoke the **debugger** first, then hand its diagnosis to the **coder**. Mark "debugger fired" so the hardener runs in step 6.
+     - **Second iteration** → always invoke the **debugger** first. Mark "debugger fired".
+   - Then re-run the **tester** and the **api-verifier**. Loop at most twice total.
+   - `blocked` (server won't start, no test credentials, etc.) → **do not fail the ship**. Note the reason in the final report and continue — same graceful degradation as the frontend verifier.
 4. **security-reviewer** (CONDITIONAL — token-saving gate). Inspect the diff and invoke the security-reviewer **only if** the change:
    - touches **dependencies** (`package.json`, lockfiles, or any added/removed package), OR
    - touches a **sensitive surface** — authentication/authorization, user-input handling, file upload/parsing, secrets/env/credentials, crypto, raw SQL/queries, deserialization, or network fetches with untrusted URLs.
@@ -114,6 +122,7 @@ When the reviewer returns `APPROVE` (or you stop early), summarize for the user:
 **Verification:** what the tester ran/observed; tests added if TEST mode.
 **Debugger:** fired (why — outside-diff / unclear / second iteration) / not needed. If fired and uncovered a pre-existing bug that got fixed in-flight, note it here so the user knows the PR mixes feature + bug fix.
 **Browser verifier:** ran (verdict + screenshot folder) / skipped (why — no frontend paths touched / `--no-browser` set / no browser MCP configured / dev server didn't start).
+**API verifier:** ran (verdict + curl summary) / skipped (why — no backend paths touched / server didn't start / no test credentials).
 **Acceptance criteria:** N/M met. List any unmet items so the user knows what's left (SHIPPED-PARTIAL case).
 **Security:** ran (verdict) / skipped (why — no deps or sensitive surfaces touched).
 **Review:** verdict + any non-blocking issues left for the user.
