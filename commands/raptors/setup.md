@@ -72,5 +72,5 @@ KIT="$(raptors where 2>/dev/null || echo "$HOME/Documents/raptors")"
 **Playwright MCP:** wired up (browser verifier active on frontend ships) / declined (verifier will skip browser checks) / not offered (backend-only stack).
 **Other MCP:** configured (which servers) / skipped.
 **Decision records:** `.claude/docs/decisions/` ready (scribe writes per-run).
-**Next:** "you're set — run `/raptors:onboard` (existing repo) or `/raptors:kickoff` (new app)."
+**Next:** "you're set — run `/raptors:start` and the concierge will prescribe the next 1-3 commands for this repo (existing codebase → onboard; empty repo → kickoff; etc.)."
 ```

@@ -30,7 +30,7 @@ After installing:
 3. If there is **no `CLAUDE.md`** in the project root, offer to create one from the template
    (`$KIT/templates/CLAUDE.md.template`) and, if the user agrees, fill it in by inspecting
    the repo's actual stack (package manager, framework, test runner, conventions). Keep it lean.
-4. Tell the user the pack is ready and they can run `/raptors:ship`, `/raptors:triage`, `/raptors:review`, or `/raptors:explore`.
+4. Tell the user the pack is ready and the single next move is `/raptors:start` — the concierge reads this repo's state and prescribes the next 1-3 commands with reasoning, so they never need to pick from the raw list of 40+.
 
 If `raptors` is not on PATH, fall back to calling the pack's installer directly:
 `bash "$HOME/Documents/raptors/install.sh" "$(pwd)"` (note: the fallback installer does not currently accept `--shared` — if the user needs sharing without the CLI on PATH, they should add `raptors` to PATH first or manually skip the gitignore step).

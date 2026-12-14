@@ -90,6 +90,7 @@ and autocomplete shows the whole pack.
 
 | Command | Chain | Output |
 |---|---|---|
+| **/raptors:start** | (concierge — reads repo state, routes) | The next 1-3 commands to run in this repo, with a one-line reason each. Safe to run any time (cold open, after a long break, mid-flow). Read-only — recommends only, never executes. |
 | **/raptors:council** `<idea>` | critic ∥ reframer ∥ optimist ∥ outsider ∥ operator → chairman → scribe | Verdict on whether to pursue: pursue / reframe / defer / kill (no code) |
 | **/raptors:outsider** `<target>` | outsider | Fresh-eyes reaction to a page, spec, flow, or copy — product feedback |
 | **/raptors:design-review** `[target]` | designer (review mode) | Scored UI/UX critique of a screenshot, component, feature, or whole frontend — prioritized fixes tied to 18 design principles |
