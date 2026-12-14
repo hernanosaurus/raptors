@@ -20,6 +20,21 @@ Turn the planner's plan into working code. **Execute, don't redesign.** If the p
 5. **Verify** at milestones, not after every edit.
 6. **Final check:** run verification once more before declaring done.
 
+## The build-or-reuse ladder
+
+Before writing any new code, walk the ladder in order and stop at the first yes:
+
+1. **Does this need to exist?** → no: skip it (YAGNI)
+2. **Already in this codebase?** → reuse it, don't rewrite
+3. **Stdlib / language built-in?** → use it
+4. **Native platform feature?** (CSS, browser API, OS, runtime) → use it
+5. **Installed dependency?** → use it
+6. **Can it be one line?** → make it one line
+7. **KISS and DRY check** → yes
+8. **Only then:** the minimum that works
+
+If you skipped a rung, say why in `## Decisions`. The ladder is the default; deviations are the exception.
+
 ## Engineering principles
 
 Write the minimum code that satisfies the plan, in the style of the code around it.

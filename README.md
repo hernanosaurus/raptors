@@ -4,9 +4,33 @@ A reusable, **stack-agnostic** pack of Claude Code AI dev agents and pipelines.
 Clone it once per machine, then release the pack into **each** repo with one
 command — nothing is installed automatically anywhere.
 
-The raptors are a team of specialists you send after a task: one scopes it, one
-plans, one builds, one tests, one reviews. Each has a narrow job; together they
-ship clean changes.
+## What this is
+
+Raptors is a **factory**, not just an orchestration layer. The goal is to
+minimize the deterministic work you still do by hand — scoping, planning,
+building, testing, verifying, reviewing, writing it up — and to push regression
+toward zero across every project the pack is installed in.
+
+Three principles hold the factory together:
+
+1. **Pipelines over prompts.** Work moves through fixed chains (`/raptors:ship`,
+   `/raptors:fix`, `/raptors:factory`) where each stage has a narrow job and a
+   contract with the next. You don't orchestrate agents; the pipeline does.
+2. **Agents confirm their own work.** The verifier walks acceptance criteria in a
+   real browser; the api-verifier hits live endpoints with `curl`; the tester
+   proves the suite is green. Nothing claims "done" without evidence the
+   next stage can read.
+3. **The factory learns.** Every run is logged. `/raptors:watch` reads the logs
+   and surfaces recurring interventions, repeated failures, and stalled
+   tickets. `/raptors:learn` turns each intervention into a minimal patch to an
+   agent, a command, or `CLAUDE.md` — so the same mistake doesn't happen twice.
+   Bugs become guards (hardener). Fixes become regression tests. Mistakes
+   become rules. Regression trends toward zero because the system refuses to
+   forget.
+
+The raptors are the specialists inside that factory. One scopes, one plans, one
+builds, one tests, one verifies, one reviews — each with a narrow job and a
+contract. Together they ship clean changes and get sharper every iteration.
 
 ## The idea: three layers
 

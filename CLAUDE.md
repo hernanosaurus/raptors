@@ -6,11 +6,19 @@
 
 ## What this repo is
 
-A portable, **stack-agnostic** set of Claude Code agents + pipeline commands that
-get installed into other repos. The whole value is portability — so the cardinal
-rule is: **nothing in `agents/` or `commands/` may hard-code a stack, framework,
-path, or project.** Agents discover conventions at runtime from the target repo's
-`CLAUDE.md` and nearest files.
+A portable, **stack-agnostic** set of Claude Code agents + pipeline commands
+that get installed into other repos. Target shape: a **factory** — pipelines
+and workflows that minimize manual work and verification on deterministic
+codebase tasks, drive regression toward zero, and get sharper every iteration
+because the system records what went wrong and refuses to repeat it. Agents
+confirm their own work (verifier, api-verifier, tester). Run logs feed
+`/raptors:watch` → `/raptors:learn`, which turns each intervention into a
+minimal patch so the same mistake doesn't happen twice.
+
+The whole value is portability — so the cardinal rule is: **nothing in
+`agents/` or `commands/` may hard-code a stack, framework, path, or project.**
+Agents discover conventions at runtime from the target repo's `CLAUDE.md` and
+nearest files.
 
 ## The three layers (keep them separate)
 

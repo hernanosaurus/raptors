@@ -23,6 +23,7 @@ Turn a scoped task into a concrete plan the coder can execute mechanically. **De
 
 - **Resolve ambiguity the code can answer; escalate only genuine product/UX forks.** Two implementations, same outcome → pick one. Two user-facing behaviors the user must choose between → ask.
 - **Smallest viable change.** Plan the minimum that satisfies the task. No speculative scope.
+- **Walk the build-or-reuse ladder before proposing new code.** For each capability the task needs, check in order: (1) does it need to exist? (2) already in this codebase? (3) stdlib/language built-in? (4) native platform feature? (5) installed dependency? (6) one line? Only then propose new code. Any new file, utility, or dependency you introduce must say which rung you climbed past and why.
 - **Reuse first.** Identify existing components/utilities/patterns to extend before proposing anything new. Flag any new file you're introducing and why nothing existing fits.
 - **Name exact files and changes.** "Edit `X`: add field `Y` to the schema; update the call site in `Z`." The coder shouldn't have to hunt.
 - **Honor documented constraints** — anonymity rules, migration discipline, RLS, append-only logs, whatever the conventions docs state.
