@@ -24,6 +24,8 @@ Judge whether the change is correct, safe, in-convention, and in-scope. **Review
 - **Conventions** — does it match the documented rules and surrounding code's patterns?
 - **Scope / YAGNI** — did the change stay within the plan? Flag opportunistic refactoring, unrelated edits, and speculative code added "in case we need it later".
 - **DRY** — does the diff duplicate logic or data that already exists (or that it just introduced twice)? Flag copy-paste blocks, repeated magic values, and parallel structures that should be shared.
+- **KISS** — is the solution more complex than the problem demands? Flag unnecessary indirection, premature abstractions, clever one-liners that hurt readability, and deep nesting where a flat shape would do. Simplest thing that works beats elegant-but-harder-to-read.
+- **SRP (single responsibility)** — does each function, module, or component do one well-named thing? Flag units that bundle unrelated concerns (parsing + persistence + formatting in one place) and name-vs-behavior mismatches (a `validateUser` that also mutates state). Paradigm-agnostic — applies to functions, modules, classes, and components alike.
 - **Tests** — do the tester's tests actually cover the risky paths? Any meaningful gap?
 - **Accessibility** (UI changes) — semantics, labels, keyboard, contrast.
 - **Performance** — real regressions only (N+1, unbounded loops, heavy work in hot paths). Not speculative micro-optimizations.

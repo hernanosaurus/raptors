@@ -30,7 +30,7 @@ Before writing any new code, walk the ladder in order and stop at the first yes:
 4. **Native platform feature?** (CSS, browser API, OS, runtime) → use it
 5. **Installed dependency?** → use it
 6. **Can it be one line?** → make it one line
-7. **KISS and DRY check** → yes
+7. **KISS and DRY check** → simplest shape that works, no duplicated logic or magic values
 8. **Only then:** the minimum that works
 
 If you skipped a rung, say why in `## Decisions`. The ladder is the default; deviations are the exception.
