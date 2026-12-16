@@ -7,6 +7,21 @@ You are orchestrating the **/raptors:build** pipeline — an autonomous loop tha
 
 Goal: get through as much of the backlog as possible without interrupting the user, learn from every bug fix (via the hardener) so the loop stops re-introducing the same class of mistake, and pause only when a decision genuinely cannot be made without the user.
 
+## How to invoke child pipelines (critical)
+
+This command delegates most work to child pipelines (`/raptors:ship`, `/raptors:schema`, `/raptors:api`). **Do NOT invoke them as slash commands or Skills** — that dumps their full instructions into this context and pollutes the loop. Instead, spawn each child pipeline as a **general-purpose Agent subagent** so it runs in an isolated context window and returns only a bounded summary.
+
+Recipe for every child-pipeline call in this file:
+
+1. Read the child's instructions from disk: `.claude/commands/raptors/<name>.md` (resolve via `raptors where` if the path isn't obvious).
+2. Call the `Agent` tool with `subagent_type: "general-purpose"`.
+3. In the prompt, paste the child pipeline's full instructions, substitute `$ARGUMENTS` with the actual payload (ticket title, file path, full file content, flags), and add a closing line: *"Execute this pipeline end to end autonomously. Return a short structured summary of the result — do not dump intermediate agent output into your reply."*
+4. Wait for the subagent to return. Treat its summary as the pipeline result — do not re-run stages it already ran.
+
+Agent calls (planner, coder, tester, scribe, etc.) also go through the `Agent` tool, same pattern, but with the matching specialist `subagent_type` where defined. The point is the same: child context stays isolated, parent context stays clean.
+
+**Never** type the literal string `/raptors:<name>` as if it's an executable call. It's a reference for the reader — the actual dispatch is always via the `Agent` tool.
+
 ## Parse flags
 
 - `--no-auto-commit` → skip the per-item auto-commit step. Useful when you want to review the whole run as one big diff before committing (opposite of the default autopilot behavior). Default: auto-commit is ON for `/raptors:build` — the whole point of the loop is to minimize manual work, and committing per-item is part of that.
@@ -48,25 +63,25 @@ Before picking up the next item, scan the queue once for a **new** `priority: hi
 
 ### Step 2 — Route it
 
-Before invoking `/raptors:ship`, check how to handle this ticket:
+Before spawning the ship subagent, check how to handle this ticket:
 
 **Check 1 — explicit `design:` frontmatter (set by `/raptors:kickoff`):**
-- `design: schema` → run `/raptors:schema "<ticket goal>"` instead of `/raptors:ship`. When done, flip the ticket to `status: done` (the design pipeline's scribe records the output). The implementation ticket that `depends_on:` this one will be picked up next.
-- `design: api` → run `/raptors:api "<ticket goal>"` instead of `/raptors:ship`. Same handling.
+- `design: schema` → spawn the `/raptors:schema` pipeline (via Agent, per the recipe above) with the ticket goal as the payload. When it returns, flip the ticket to `status: done` (the design pipeline's scribe records the output). The implementation ticket that `depends_on:` this one will be picked up next.
+- `design: api` → spawn the `/raptors:api` pipeline the same way. Same handling.
 
 **Check 2 — infer from goal/notes (for ad-hoc tickets without `design:` frontmatter):**
 
 | Signal in goal or notes | Pre-ship pipeline | Then |
 |---|---|---|
-| Creates/modifies a DB table, adds columns, changes types/nullability, adds indexes, needs a migration against live data | `/raptors:schema "<goal>"` | Pass the planner output from schema as the task to `/raptors:ship` |
-| Defines a new API endpoint or GraphQL type, changes request/response shape, introduces versioning | `/raptors:api "<goal>"` | Pass the planner output from api as the task to `/raptors:ship` |
+| Creates/modifies a DB table, adds columns, changes types/nullability, adds indexes, needs a migration against live data | spawn `/raptors:schema` with `<goal>` | Pass the planner output from schema as the task payload when you spawn ship |
+| Defines a new API endpoint or GraphQL type, changes request/response shape, introduces versioning | spawn `/raptors:api` with `<goal>` | Pass the planner output from api as the task payload when you spawn ship |
 
-For inferred signals: run the design pipeline autonomously first, then hand its planner output to `/raptors:ship`. The design pipeline's scribe records the decision; the ship picks up from the plan.
+For inferred signals: spawn the design pipeline first (Agent subagent), then hand its planner output to the ship subagent. The design pipeline's scribe records the decision; the ship picks up from the plan.
 
 If no signal and no `design:` field, proceed directly to ship.
 
 ### Step 2b — Ship it
-Invoke **`/raptors:ship`** with the backlog item's title + file path as the task description. Pass the full file content so the shipper has `type`, `priority`, goal, **acceptance criteria**, notes, and any debugging context. `/raptors:ship` itself handles planner → coder → tester → (verifier, if frontend) → (debugger, if bug-found) → (security) → reviewer → (hardener, if the debugger fired) → scribe, so the hardener learning loop AND the browser verification happen naturally inside ship. You do NOT re-invoke them out here — ship already did them when it mattered.
+Spawn the **`/raptors:ship`** pipeline (Agent subagent, per the recipe above). The payload is the backlog item's title + file path as the task description, plus the full file content so the ship subagent has `type`, `priority`, goal, **acceptance criteria**, notes, and any debugging context. The ship pipeline itself handles planner → coder → tester → (verifier, if frontend) → (debugger, if bug-found) → (security) → reviewer → (hardener, if the debugger fired) → scribe, so the hardener learning loop AND the browser verification happen naturally inside ship. You do NOT re-run those stages out here — ship already did them when it mattered.
 
 **Acceptance criteria drive the status flip.** The scribe inside ship checks each criterion box based on the verifier's output (frontend items) or the ship summary (backend items). All boxes checked → `done`. Some boxes checked → `partial`, and the unchecked ones stay open — the next pass of the loop will pick the ticket back up and ship the rest.
 
@@ -84,20 +99,20 @@ Invoke **`/raptors:ship`** with the backlog item's title + file path as the task
 - Nothing extra to do here — ship already fixed it in-flight and the hardener may have proposed a guard. Move on.
 
 **C) A separate, non-blocking bug found that was NOT fixed in this ship** (e.g. the tester noticed a second symptom; the reviewer flagged a tangentially related issue):
-- **Do not stop.** Invoke the **scribe** to file it as a new backlog item: `.claude/docs/backlogs/NNNN-bug-<slug>.md`, `type: bug`, `priority:` chosen by this triage rule:
+- **Do not stop.** Spawn the **scribe** agent (via the `Agent` tool) to file it as a new backlog item: `.claude/docs/backlogs/NNNN-bug-<slug>.md`, `type: bug`, `priority:` chosen by this triage rule:
   - `high` — breaks a core user flow, data loss, security-adjacent, or blocks another backlog item.
   - `medium` — wrong behavior in a non-critical path, or a flaky area the next shipper will trip on.
   - `low` — cosmetic, edge case, or already has a workaround.
 - Include `found_by:`, suspected `path:line`, repro steps, and which backlog item surfaced it. Then continue — the loop will pick it up when its priority comes due (or immediately, if `high`, via step 1's re-check).
 
 **D) Tech-debt discovered during ship** (duplicated logic, dead code, drift from conventions, oversized module touched during the change):
-- Invoke the **scribe** to file it as: `.claude/docs/backlogs/NNNN-debt-<slug>.md`, `type: debt`, `priority:` usually `low` or `medium` (debt rarely interrupts; set `high` only if it actively blocks a pending feature).
+- Spawn the **scribe** agent to file it as: `.claude/docs/backlogs/NNNN-debt-<slug>.md`, `type: debt`, `priority:` usually `low` or `medium` (debt rarely interrupts; set `high` only if it actively blocks a pending feature).
 - Record `severity:` on the file for context, but priority is what drives the queue.
 - Continue.
 
 **E) Blocking issue — but you can resolve it yourself** (ambiguous plan, missing dependency you can install, a conflict you can reason through):
-- Resolve it autonomously. Prefer invoking a single agent (planner, architect, coder) over spinning up a full command pipeline.
-- Record the call: invoke the **scribe** to write `.claude/docs/decisions/NNNN_<slug>.md` explaining what you decided and why.
+- Resolve it autonomously. Prefer spawning a single specialist agent (planner, architect, coder) via the `Agent` tool over spinning up a full child pipeline.
+- Record the call: spawn the **scribe** agent to write `.claude/docs/decisions/NNNN_<slug>.md` explaining what you decided and why.
 - Continue the task from where it was blocked.
 
 **F) Blocking issue — you genuinely cannot decide** (requires product judgment, user preference, or information you don't have):
@@ -175,14 +190,15 @@ chore: paydown oversized auth middleware (0012)
 
 ## Token-saving rules (follow these strictly)
 
-- **Don't call `/raptors:fix` as a standalone from inside build** — if a bug surfaces during ship, ship already handles it (debugger + coder + tester + hardener). If you choose to fix a *newly-filed* bug backlog item in this same run, run it through `/raptors:ship` again — ship's hardener gate is what makes the loop learn.
+- **Never dispatch child pipelines as slash commands.** Always spawn them via the `Agent` tool (general-purpose subagent) using the recipe at the top of this file. Slash dispatch inlines the child's full instructions into this context and breaks the loop.
+- **Don't spawn `/raptors:fix` from inside build** — if a bug surfaces during ship, ship already handles it (debugger + coder + tester + hardener). If you choose to fix a *newly-filed* bug backlog item in this same run, run it through the ship subagent again — ship's hardener gate is what makes the loop learn.
 - **Don't re-run stages ship already ran.** Ship's reviewer passed → don't re-review out here.
 - **Skip the security-reviewer gate** on items that clearly don't touch sensitive surfaces (ship already applies this rule internally; don't double-invoke).
 - **One scribe call per task** — batch any note + new-backlog-item + status flip + decision write into a single scribe invocation per task, not multiple.
 
 ## After the loop
 
-Once all queue items are processed (or the queue is empty after paused items resume), invoke the **scribe** to write or append to the build log.
+Once all queue items are processed (or the queue is empty after paused items resume), spawn the **scribe** agent to write or append to the build log.
 
 The log lives in `.claude/docs/notes/` with `pipeline: build`. If a build log already exists, **append** a new run section rather than creating a new file.
 
