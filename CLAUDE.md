@@ -39,6 +39,19 @@ target project's `CLAUDE.md` instead (or `templates/CLAUDE.md.template`).
 4. **Agents are flat and role-named** (`planner.md`, not `raptor-planner.md`). Commands reference them by bare name.
 5. **No git operations inside agents/commands.** The human commits. Only `coder`/`tester` may write code/tests; review-type agents never edit.
 
+## Pipeline composition: no slash dispatch across levels
+
+Slash-command dispatch (what the harness does when a running command invokes `/raptors:<other>`) **inlines the child's full instructions into the parent's context window**. One level of nesting is survivable; two levels — especially in a loop — compound the pollution until the parent runs out of room for actual work. This bit us in `/raptors:factory` → `/raptors:build` → `/raptors:ship` (see commit `25e80aa`).
+
+**The rule:** when a command needs to run another pipeline (or an agent), it must spawn it via the `Agent` tool so the child runs in an isolated context window and returns only a bounded summary.
+
+- **Parent commands** (e.g. `build`, `factory`): include a "How to invoke child pipelines" recipe near the top. Child pipelines are spawned as `subagent_type: "general-purpose"` with the child's `.md` contents pasted into the prompt as the instructions.
+- **Leaf agents** (planner, coder, tester, scribe, etc.): spawn via the `Agent` tool with the matching specialist `subagent_type`. `/raptors:ship` is the reference implementation.
+- **Reader-facing `/raptors:<name>` references stay as-is** in descriptions, user-facing error messages, and advisory suggestions. Those aren't dispatch points — they're documentation.
+- **Never type the literal `/raptors:<name>`** in a command as if it's an executable call. It's always a reference for the reader; the actual dispatch is always via the `Agent` tool.
+
+When adding a new pipeline that composes others, copy the recipe from `commands/raptors/factory.md` or `commands/raptors/build.md`.
+
 ## Conventions
 
 - **Model tiering** (cost): Opus = architect, planner, debugger, reviewer, security-reviewer, critic, reframer, chairman, evaluator, incident-responder, data-modeler, api-designer · Sonnet = coder, tester, verifier, api-verifier, strategist, designer, stylist, copywriter, web-polish, seo, hardener, slopwatch, optimist, outsider, operator, integrator, support-liaison · Haiku = researcher, scribe, release-writer, run-watcher. Put the cheapest model that does the job in each agent's `model:` frontmatter.
